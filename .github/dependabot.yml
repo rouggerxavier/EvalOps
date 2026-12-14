@@ -1,0 +1,22 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: npm
+    directory: /apps/web
+    schedule:
+      interval: monthly
+  - package-ecosystem: pip
+    directories:
+      - /apps/api
+      - /packages/sdk-python
+    schedule:
+      interval: monthly
+  - package-ecosystem: docker
+    directories:
+      - /apps/api
+      - /apps/web
+    schedule:
+      interval: monthly

@@ -1,5 +1,7 @@
 # CI no Mac — `mac-ci`
 
+Registro histórico. Veja a [configuração de CI atual](ci.md).
+
 A CI do EvalOps usa este Mac (macOS ARM64), seguindo o padrão do fluxo-nexo.
 O runner `mac-evalops` é registrado exclusivamente no repositório EvalOps, com
 label `mac-ci`; o registro e o serviço do fluxo-nexo continuam independentes.
