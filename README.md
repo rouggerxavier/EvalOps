@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/rouggerxavier/EvalOps/actions/workflows/ci.yml/badge.svg)](https://github.com/rouggerxavier/EvalOps/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![PyPI version](https://img.shields.io/pypi/v/evalops-python)](https://pypi.org/project/evalops-python/)
+[![Python versions](https://img.shields.io/pypi/pyversions/evalops-python)](https://pypi.org/project/evalops-python/)
 
 EvalOps Studio is a self-hosted evaluation and tracing platform for teams building AI applications and agents. Use it to inspect a production trace, turn failures into test cases, and compare new predictions before shipping a change.
 
@@ -25,6 +27,19 @@ docker compose up --build --wait
 Open [the local sign-up page](http://localhost:3000/register) and create a workspace. OpenAPI documentation is available at [localhost:8001/docs](http://localhost:8001/docs).
 
 Follow the [sample trace](docs/demo/README.md#send-a-sample-trace) to see data in the dashboard or run the [offline comparison](docs/demo/README.md#compare-two-prediction-sets) with the included JSON files. Both examples work without a model-provider API key. The current dashboard is primarily in Brazilian Portuguese.
+
+## Python SDK and CLI
+
+Install the SDK in a Python 3.9+ virtual environment:
+
+```bash
+python -m pip install evalops-python
+evalops --help
+```
+
+For this release, pin `evalops-python==0.1.0`. Start the EvalOps server using
+the [quickstart](#quickstart) before sending traces. The
+[SDK guide](packages/sdk-python/README.md) includes usage examples.
 
 ## Scope
 

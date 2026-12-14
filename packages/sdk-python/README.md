@@ -2,6 +2,19 @@
 
 Python SDK and CLI for sending traces, retrieving evidence, and running evaluation workflows in [EvalOps Studio](https://github.com/rouggerxavier/EvalOps).
 
+## Install from PyPI
+
+Use a Python 3.9+ virtual environment:
+
+```bash
+python -m pip install evalops-python
+evalops --help
+```
+
+Use `evalops-python==0.1.0` to pin the initial public version. Follow the
+[local demo](https://github.com/rouggerxavier/EvalOps/tree/v0.1.0/docs/demo)
+to start the server and send a trace.
+
 ## Install from source
 
 Use Python 3.9 or later. From an EvalOps checkout, preferably in a virtual environment:
