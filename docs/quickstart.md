@@ -12,7 +12,8 @@ curl --fail http://127.0.0.1:8001/health/readiness
 
 The stack starts PostgreSQL 16, Redis, the API, an ARQ worker, and the dashboard.
 The API applies database migrations at startup on the default configuration. The API and web images are built
-from the checkout. Run the same `up --build` command after changing source
+from the checkout. The worker reports its Redis heartbeat and restarts after
+an unexpected exit. Run the same `up --build` command after changing source
 files. The dashboard reaches the API over the private Compose network.
 
 1. Open [Create a workspace](http://localhost:3000/register).
