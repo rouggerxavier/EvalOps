@@ -1,0 +1,24 @@
+# Continuous integration
+
+The [CI workflow](../../.github/workflows/ci.yml) runs on GitHub-hosted Linux
+for pull requests, pushes to the default branch, and manual runs. The jobs use
+read-only repository access and GitHub Actions pinned to full commit SHAs.
+
+- `test-api` runs the FastAPI suite with the Python 3.12 constraints file.
+- `migrate-postgres` migrates a clean PostgreSQL 16 instance and exercises
+  database, Redis, and concurrency contracts.
+- `test-sdk` runs the Python SDK matrix from 3.9 through 3.12. The development
+  extra uses pytest 8 on Python 3.9. Use an isolated test environment and an
+  explicit `--basetemp` for that legacy interpreter.
+- `build-web` installs from the npm lockfile, tests, and builds on Node.js 22.
+- `docker-quickstart` builds the local stack, then verifies browser signup,
+  persisted trace ingestion, and offline comparison against PostgreSQL and Redis.
+
+Review the workflow diff before authorizing runs from external contributors.
+Keep deployment and registry credentials in separately protected jobs
+associated with approved release refs. The contributors' CI workflow needs
+no model-provider keys.
+
+See the [historical macOS runner runbook](ci-runner-self-hosted.md) for the old
+configuration. If hosted jobs fail to start, check the repository Actions
+settings and billing. Keep external pull requests on GitHub-hosted runners.

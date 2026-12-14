@@ -35,6 +35,8 @@ tmp/
 # Keep only app source, tests and small project metadata at the API root.
 apps/api/*
 !apps/api/README.md
+!apps/api/Dockerfile
+!apps/api/.dockerignore
 !apps/api/pyproject.toml
 !apps/api/requirements.lock
 !apps/api/app/

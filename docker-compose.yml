@@ -1,3 +1,30 @@
+# Local development stack. See docs/quickstart.md for production guidance.
+x-backend: &backend
+  build: ./apps/api
+  environment:
+    APP_ENV: local
+    LOG_LEVEL: INFO
+    DATABASE_URL: postgresql+psycopg://evalops:evalops@postgres:5432/evalops
+    REDIS_URL: redis://redis:6379/0
+    JWT_SECRET: ${JWT_SECRET:-}
+    EVALOPS_USE_ALEMBIC: "${EVALOPS_LOCAL_USE_ALEMBIC:-1}"
+    EVALOPS_EXPORTS_DIR: /workspace/storage/exports
+    EVALOPS_PUBLIC_ORIGIN: ${EVALOPS_PUBLIC_ORIGIN:-}
+    EVALOPS_INVITATIONS_ENABLED: ${EVALOPS_INVITATIONS_ENABLED:-false}
+    EVALOPS_SMTP_HOST: ${EVALOPS_SMTP_HOST:-}
+    EVALOPS_SMTP_PORT: ${EVALOPS_SMTP_PORT:-587}
+    EVALOPS_SMTP_TLS: ${EVALOPS_SMTP_TLS:-starttls}
+    EVALOPS_SMTP_FROM: ${EVALOPS_SMTP_FROM:-}
+    EVALOPS_SMTP_USERNAME: ${EVALOPS_SMTP_USERNAME:-}
+    EVALOPS_SMTP_PASSWORD: ${EVALOPS_SMTP_PASSWORD:-}
+    EVALOPS_SMTP_TIMEOUT_SECONDS: ${EVALOPS_SMTP_TIMEOUT_SECONDS:-10}
+    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    GROQ_API_KEY: ${GROQ_API_KEY:-}
+  volumes:
+    - ./apps/api/storage/exports:/workspace/storage/exports
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -5,86 +32,61 @@ services:
       POSTGRES_DB: evalops
       POSTGRES_USER: evalops
       POSTGRES_PASSWORD: evalops
-
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "evalops", "-d", "evalops"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
 
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:${EVALOPS_LOCAL_REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
 
   api:
-    image: python:3.12-slim
-    working_dir: /workspace
-    volumes:
-      - ./apps/api:/workspace
-    environment:
-      APP_ENV: local
-      LOG_LEVEL: INFO
-      DATABASE_URL: postgresql+asyncpg://evalops:evalops@postgres:5432/evalops
-      REDIS_URL: redis://redis:6379/0
-      EVALOPS_PUBLIC_ORIGIN: ${EVALOPS_PUBLIC_ORIGIN:-}
-      EVALOPS_SMTP_HOST: ${EVALOPS_SMTP_HOST:-}
-      EVALOPS_SMTP_PORT: ${EVALOPS_SMTP_PORT:-587}
-      EVALOPS_SMTP_TLS: ${EVALOPS_SMTP_TLS:-starttls}
-      EVALOPS_SMTP_FROM: ${EVALOPS_SMTP_FROM:-}
-      EVALOPS_SMTP_USERNAME: ${EVALOPS_SMTP_USERNAME:-}
-      EVALOPS_SMTP_PASSWORD: ${EVALOPS_SMTP_PASSWORD:-}
-      EVALOPS_SMTP_TIMEOUT_SECONDS: ${EVALOPS_SMTP_TIMEOUT_SECONDS:-10}
-      API_HOST: 0.0.0.0
-      API_PORT: 8000
-    command: >
-      sh -c "pip install --no-cache-dir -c requirements.lock -e . &&
-             uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    <<: *backend
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     ports:
-      - "8001:8000"
+      - "127.0.0.1:${EVALOPS_LOCAL_API_PORT:-8001}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/readiness', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   worker:
-    image: python:3.12-slim
-    working_dir: /workspace
-    volumes:
-      - ./apps/api:/workspace
-    environment:
-      APP_ENV: local
-      LOG_LEVEL: INFO
-      DATABASE_URL: postgresql+asyncpg://evalops:evalops@postgres:5432/evalops
-      REDIS_URL: redis://redis:6379/0
-      EVALOPS_PUBLIC_ORIGIN: ${EVALOPS_PUBLIC_ORIGIN:-}
-      EVALOPS_SMTP_HOST: ${EVALOPS_SMTP_HOST:-}
-      EVALOPS_SMTP_PORT: ${EVALOPS_SMTP_PORT:-587}
-      EVALOPS_SMTP_TLS: ${EVALOPS_SMTP_TLS:-starttls}
-      EVALOPS_SMTP_FROM: ${EVALOPS_SMTP_FROM:-}
-      EVALOPS_SMTP_USERNAME: ${EVALOPS_SMTP_USERNAME:-}
-      EVALOPS_SMTP_PASSWORD: ${EVALOPS_SMTP_PASSWORD:-}
-      EVALOPS_SMTP_TIMEOUT_SECONDS: ${EVALOPS_SMTP_TIMEOUT_SECONDS:-10}
-      EVALOPS_WORKER_CONCURRENCY: "4"
-    command: >
-      sh -c "pip install --no-cache-dir -c requirements.lock -e . &&
-             python -m arq app.workers.settings.WorkerSettings"
+    <<: *backend
+    command: ["python", "-m", "arq", "app.workers.settings.WorkerSettings"]
     depends_on:
-      - postgres
-      - redis
+      api:
+        condition: service_healthy
 
   web:
-    image: node:22-alpine
-    working_dir: /workspace
-    volumes:
-      - ./apps/web:/workspace
+    build: ./apps/web
     environment:
-      NODE_ENV: development
-      PORT: 3000
-    command: >
-      sh -c "npm install &&
-             npm run dev"
+      EVALOPS_API_BASE_URL: http://api:8000/v1
+      NEXT_TELEMETRY_DISABLED: "1"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     ports:
-      - "3000:3000"
+      - "127.0.0.1:${EVALOPS_LOCAL_WEB_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
 volumes:
   pgdata:
-

@@ -91,7 +91,7 @@ pyjwt==2.15.1
     # via
     #   evalops-api (pyproject.toml)
     #   redis
-pytest==8.4.2
+pytest==9.2.0
     # via
     #   evalops-api (pyproject.toml)
     #   pytest-cov

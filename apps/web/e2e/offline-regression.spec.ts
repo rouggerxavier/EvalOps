@@ -1,6 +1,9 @@
 import { test, expect } from "@playwright/test";
 
 const API = process.env.E2E_API_BASE_URL ?? "http://127.0.0.1:18006/v1";
+
+test.use({ navigationTimeout: 45_000, actionTimeout: 15_000 });
+
 for (const width of [1280, 375]) {
   test(`offline regression shares persisted facts at ${width}px`, async ({ page, context, request, baseURL }) => {
     test.setTimeout(120_000);

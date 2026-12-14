@@ -1,0 +1,9 @@
+*
+!README.md
+!pyproject.toml
+!requirements.lock
+!alembic.ini
+!alembic/
+!app/
+**/__pycache__/
+**/*.pyc

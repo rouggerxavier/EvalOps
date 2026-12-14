@@ -1,6 +1,8 @@
 """Invitation proof, sanitization, state machine, and uncertain enqueue results."""
+from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
 import json
+from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -176,11 +178,11 @@ def test_unavailable_and_pending_compensation(membership_env, monkeypatch, outag
         monkeypatch.delenv("EVALOPS_SMTP_HOST")
     if outage == "redis":
         monkeypatch.setattr(routes_memberships, "check_invitation_rate_limit", lambda *_: (_ for _ in ()).throw(RuntimeError("secret backend")))
-    if outage == "queue":
-        monkeypatch.setattr(app.state, "arq_pool", None)
     if outage == "enqueue":
         env.pool.effect = lambda *_: (_ for _ in ()).throw(RuntimeError("secret enqueue"))
-    response = env.client.post("/v1/organizations/org/invitations", headers=headers("owner"), json={"email": "recipient@example.invalid"})
+    queue = patch.object(app.state, "arq_pool", None) if outage == "queue" else nullcontext()
+    with queue:
+        response = env.client.post("/v1/organizations/org/invitations", headers=headers("owner"), json={"email": "recipient@example.invalid"})
     assert response.status_code == 503 and response.json() == {"detail": "invitations_unavailable"}
     with env.factory() as db:
         rows = db.query(OrganizationInvitation).all()
