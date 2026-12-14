@@ -25,7 +25,11 @@ test("settings: new-project form ships organization_id and the four backend fiel
   assert.match(newProjectForm, /name="name"/);
   assert.match(newProjectForm, /name="slug"/);
   assert.match(newProjectForm, /name="default_environment"/);
-  assert.match(newProjectForm, /pattern="\[a-z0-9-\]\+"/);
+  const pattern = newProjectForm.match(/pattern="([^"]+)"/)?.[1];
+  assert.ok(pattern);
+  const slugPattern = new RegExp(`^(?:${pattern})$`, "v");
+  assert.match("support-bot", slugPattern);
+  assert.doesNotMatch("support bot", slugPattern);
   assert.match(newProjectForm, /Criar projeto/);
 });
 
