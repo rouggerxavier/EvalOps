@@ -1,4 +1,11 @@
-# Documentação EvalOps Studio
+# EvalOps documentation
+
+- [Install and run EvalOps](quickstart.md)
+- [Trace and offline evaluation demo](demo/README.md)
+- [Python SDK and CLI](../packages/sdk-python/README.md)
+- [Continuous integration](runbooks/ci.md) and [release checklist](runbooks/release.md)
+
+## Referências de arquitetura e operação
 
 Estado atual e proposta futura são separados. Auditorias históricas permanecem datadas; não constituem contrato atual sem confronto com código. A reorganização de 2026-05-21 faz parte do histórico, não autoriza apagar registros desta rodada.
 
@@ -21,7 +28,7 @@ Estado atual e proposta futura são separados. Auditorias históricas permanecem
 - [Integração sintética Grankasa](integrations/grankasa.md).
 - [Ocultação de traces](ocultar-trace-2026-11-09.md).
 - [SDK Python](../packages/sdk-python/README.md).
-- [CI self-hosted](runbooks/ci-runner-self-hosted.md).
+- [CI atual](runbooks/ci.md).
 
 ## Registros históricos preservados
 

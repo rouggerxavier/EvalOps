@@ -1,0 +1,16 @@
+name: Documentation
+description: Report a documentation gap or confusing setup step
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Page or section
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: What were you trying to do?
+      description: Describe the missing information or suggested correction.
+    validations:
+      required: true

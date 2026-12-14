@@ -204,7 +204,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
               </label>
               <label className="ops-form__field">
                 <span>Identificador</span>
-                <input name="slug" placeholder="support-bot" pattern="[a-z0-9-]+" minLength={2} required />
+                <input name="slug" placeholder="support-bot" pattern="[a-z0-9\-]+" minLength={2} required />
               </label>
               <details className="ops-inline">
                 <summary>Mais opções</summary>

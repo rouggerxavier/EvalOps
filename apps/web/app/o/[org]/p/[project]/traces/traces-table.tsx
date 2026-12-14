@@ -25,9 +25,10 @@ type Props = {
   rows: Trace[];
   verdicts: Record<string, EvaluationVerdict | null>;
   environment?: string;
+  renderedAt: number;
 };
 
-export function TracesTable({ org, project, rows, verdicts, environment, canWrite }: Props) {
+export function TracesTable({ org, project, rows, verdicts, environment, canWrite, renderedAt }: Props) {
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [modalOpen, setModalOpen] = useState(false);
 
@@ -214,7 +215,7 @@ export function TracesTable({ org, project, rows, verdicts, environment, canWrit
                     )}
                   </td>
                   <td className="t__faint" style={{ fontSize: 11 }}>
-                    {formatRelativeTime(trace.created_at)}
+                    {formatRelativeTime(trace.created_at, renderedAt)}
                   </td>
                   <td>
                     <Link href={href}>

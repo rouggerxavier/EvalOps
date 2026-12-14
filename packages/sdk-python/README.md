@@ -1,12 +1,21 @@
 # evalops-python
 
-Official Python SDK for EvalOps Studio.
+Python SDK and CLI for sending traces, retrieving evidence, and running evaluation workflows in [EvalOps Studio](https://github.com/rouggerxavier/EvalOps).
 
-## Install
+## Install from source
+
+Use Python 3.9 or later. From an EvalOps checkout, preferably in a virtual environment:
 
 ```bash
-pip install -e packages/sdk-python
+python -m pip install ./packages/sdk-python
+evalops --help
 ```
+
+The distribution is named `evalops-python`, the Python import is `evalops`,
+and the CLI command is `evalops`. Use a dedicated virtual environment if
+you also use the unrelated PyPI package named `evalops`. See the
+[local demo](https://github.com/rouggerxavier/EvalOps/tree/main/docs/demo)
+for a provider-free example.
 
 ## Quickstart (raw Python)
 

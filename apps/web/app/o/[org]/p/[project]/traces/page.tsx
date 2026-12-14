@@ -353,7 +353,15 @@ export default async function TracesListPage({ params, searchParams }: Props) {
         ) : rows.length === 0 ? (
           <TracesEmpty project={project} />
         ) : (
-          <TracesTable canWrite={canWrite} org={org} project={project} rows={rows} verdicts={verdicts} environment={qp.environment} />
+          <TracesTable
+            canWrite={canWrite}
+            org={org}
+            project={project}
+            rows={rows}
+            verdicts={verdicts}
+            environment={qp.environment}
+            renderedAt={Date.now()}
+          />
         )}
       </section>
 

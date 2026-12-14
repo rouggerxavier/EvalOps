@@ -2,24 +2,21 @@
 
 Next.js 15 dashboard for EvalOps Studio.
 
-## Environment variables
+## Run locally
 
-Create `apps/web/.env.local`:
-
-```env
-EVALOPS_API_BASE_URL=http://localhost:8000/v1
-EVALOPS_DASHBOARD_BEARER_TOKEN=<jwt>
-```
-
-`EVALOPS_DASHBOARD_BEARER_TOKEN` is required for authenticated dashboard routes.
-
-## Run
+Start the API using the [installation guide](../../docs/quickstart.md). With
+Node.js 22, run the dashboard from the repository root:
 
 ```bash
 cd apps/web
-npm install
-npm run dev
+npm ci
+EVALOPS_API_BASE_URL=http://127.0.0.1:8000/v1 npm run dev
 ```
+
+Open `http://localhost:3000/register` to create a local workspace. The dashboard
+uses a session cookie after sign-up or login. Set `EVALOPS_API_BASE_URL`
+to the server's API endpoint in production. The optional dashboard bearer
+token fallback is limited to development with `EVALOPS_DEV_MODE=1`.
 
 ## Main routes
 

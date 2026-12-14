@@ -39,9 +39,9 @@ export function formatDateTime(value: string): string {
   return DATE_TIME_FORMAT.format(new Date(value));
 }
 
-export function formatRelativeTime(value: string): string {
+export function formatRelativeTime(value: string, now = Date.now()): string {
   const date = new Date(value);
-  const seconds = Math.round((date.getTime() - Date.now()) / 1000);
+  const seconds = Math.round((date.getTime() - now) / 1000);
   const abs = Math.abs(seconds);
   const units: Array<[Intl.RelativeTimeFormatUnit, number]> = [
     ["year", 31536000],

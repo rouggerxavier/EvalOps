@@ -12,17 +12,19 @@ FastAPI backend for EvalOps Studio.
 - Rubrics and evaluations (sync)
 - Prompts, datasets, experiments
 - Human feedback and JSONL exports
-- Usage counters and mock quotas
+- Usage counters and organization quotas
 
 ## Run locally
 
 ```bash
 cd apps/api
-python -m venv .venv
-.venv\Scripts\activate
-pip install -c requirements.lock -e .[dev]
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -c requirements.lock -e '.[dev]'
+APP_ENV=local EVALOPS_USE_ALEMBIC=1 python -m uvicorn app.main:app --reload --port 8000
 ```
+
+See the [installation guide](../../docs/quickstart.md) for Docker, Redis, and PostgreSQL setup.
 
 After changing dependencies, regenerate the versions pinned by `requirements.lock`:
 

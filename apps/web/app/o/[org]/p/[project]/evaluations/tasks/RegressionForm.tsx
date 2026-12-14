@@ -66,7 +66,7 @@ export function RegressionForm({ org, project, environment, snapshots, models }:
     {snapshotId && <p>O snapshot fornece as referências congeladas. Importe os mesmos IDs com novas predições.</p>}
     <label>Modelo existente<select name="model_version_id" value={modelId} onChange={event => setModelId(event.target.value)}><option value="">Declarar nova versão</option>{models.map(row => <option key={row.id} value={row.id}>{row.name}@{row.version_ref}</option>)}</select></label>
     <div className="filter-grid">
-      <label>Dataset (slug)<input name="slug" required={!snapshotId} disabled={!!snapshotId} pattern="[a-z0-9-]{2,}" maxLength={255} /></label>
+      <label>Dataset (slug)<input name="slug" required={!snapshotId} disabled={!!snapshotId} pattern="[a-z0-9\-]{2,}" maxLength={255} /></label>
       <label>Alvo<input name="target" required={!snapshotId} disabled={!!snapshotId} /></label>
       <label>Unidade<input name="unit" required={!snapshotId} disabled={!!snapshotId} placeholder="BRL, kg, 1…" /></label>
       <label>Modelo<input name="model" required={!modelId} disabled={!!modelId} /></label>

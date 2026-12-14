@@ -21,7 +21,10 @@ for (const width of [1280, 375]) {
     await context.addCookies([{ name: "evalops_session", value: session.token, url: baseURL!, httpOnly: true, sameSite: "Lax" }]);
     await page.goto(path);
     await expect(page.getByRole("heading", { name: "Regressão offline", exact: true })).toBeVisible();
-    await page.getByLabel("Dataset (slug)").fill(`prices-${stamp}`);
+    const slug = page.getByLabel("Dataset (slug)");
+    await slug.fill("invalid slug");
+    expect(await slug.evaluate(input => (input as HTMLInputElement).validity.patternMismatch)).toBeTruthy();
+    await slug.fill(`prices-${stamp}`);
     await page.getByLabel("Alvo", { exact: true }).fill("price");
     await page.getByLabel("Unidade", { exact: true }).fill("BRL");
     await page.getByLabel("Modelo", { exact: true }).fill("linear");

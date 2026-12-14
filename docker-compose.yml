@@ -67,10 +67,16 @@ services:
 
   worker:
     <<: *backend
+    restart: unless-stopped
     command: ["python", "-m", "arq", "app.workers.settings.WorkerSettings"]
     depends_on:
       api:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-m", "arq", "--check", "app.workers.settings.WorkerSettings"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
 
   web:
     build: ./apps/web
