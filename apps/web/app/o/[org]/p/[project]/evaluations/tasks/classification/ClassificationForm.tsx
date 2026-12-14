@@ -35,7 +35,7 @@ export function ClassificationForm({ org, project, environment, snapshots, model
     <input type="hidden" name="org" value={org} /><input type="hidden" name="project" value={project} /><input type="hidden" name="operation" value={operation} /><input type="hidden" name="environment" value={environment} />
     <label className="ops-form__field">Snapshot de classificação<select name="snapshot_id" value={snapshot} onChange={event => setSnapshot(event.target.value)}><option value="">Criar dataset e snapshot</option>{snapshots.map(row => <option key={row.id} value={row.id}>{row.label}</option>)}</select></label>
     <label className="ops-form__field">Modelo de classificação<select name="model_version_id" value={model} onChange={event => setModel(event.target.value)}><option value="">Declarar nova versão</option>{models.map(row => <option key={row.id} value={row.id}>{row.name}@{row.version_ref}</option>)}</select></label>
-    <label className="ops-form__field">Dataset (slug)<input name="slug" required={!snapshot} disabled={!!snapshot} pattern="[a-z0-9-]{2,}" /></label>
+    <label className="ops-form__field">Dataset (slug)<input name="slug" required={!snapshot} disabled={!!snapshot} pattern="[a-z0-9\-]{2,}" /></label>
     <label className="ops-form__field">Classes ordenadas JSON<input name="labels" required={!snapshot} disabled={!!snapshot} defaultValue={'["no","yes"]'} /></label>
     <label className="ops-form__field">Classe positiva (obrigatória no binário)<input name="positive_label" disabled={!!snapshot} defaultValue="yes" /></label>
     <label className="ops-form__field">Segmentos JSON<input name="segments" disabled={!!snapshot} defaultValue="[]" /></label>

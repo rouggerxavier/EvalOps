@@ -1,135 +1,47 @@
 # EvalOps Studio
 
-Plataforma de avaliação e qualidade de sistemas de IA, com interface web e operação programática. Hoje a implementação concentra-se em aplicações generativas e agentes instrumentados. A evolução para ML tradicional, Deep Learning e uso por agentes de programação está **especificada, ainda não implementada**.
+[![CI](https://github.com/rouggerxavier/EvalOps/actions/workflows/ci.yml/badge.svg)](https://github.com/rouggerxavier/EvalOps/actions/workflows/ci.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-## Capacidades atuais e limites
+EvalOps Studio is a self-hosted evaluation and tracing platform for teams building AI applications and agents. Use it to inspect a production trace, turn failures into test cases, and compare new predictions before shipping a change.
 
-- Traces/spans, rubricas YAML versionadas, avaliações determinísticas/LLM-as-judge e feedback humano.
-- Quality Gate por projeto, métricas de qualidade/custo/latência e estados pass/review/fail com evidências.
-- Prompts, datasets, experimentos com histórico, exports, cotas e avaliação por amostragem.
-- API `/v1`, SDK Python, organizações/projetos e chaves com scopes ingest/read/evaluate.
-- Experimentos atuais **sintetizam respostas** a partir de templates; não executam o modelo candidato.
-- Replay atual repete **uma chamada LLM**; não reexecuta ferramentas, memória ou agente completo.
+- **Observe** — instrument Python applications, inspect traces and spans, and track quality, latency, and cost where recorded.
+- **Evaluate** — score traces with deterministic rubric checks or configured LLM judges, collect human feedback, and track project quality gates.
+- **Test changes** — import predictions against a versioned dataset snapshot, evaluate regression or classification metrics, and compare runs from the same snapshot.
+- **Automate** — use the versioned API, Python SDK, or CLI to retrieve evidence and integrate with your own evaluation workflows.
 
-Estado auditado em `545149b`: [diagnóstico e evidências](docs/audits/estado-real-2026-11-09.md). Ausência de métricas ou custo não significa zero.
+![EvalOps Studio trace detail showing a local support workflow and its spans](docs/demo/trace-detail.png)
 
-## Evolução proposta
+## Quickstart
 
-Núcleo de avaliação por tarefa, snapshots de datasets, métricas tipadas, comparação e interfaces para humanos/agentes. Primeira entrega planejada: regressão offline com predições importadas pela web/API. CLI, MCP, runner de aplicações, classificação e DL são fases futuras.
-
-[Visão de produto](PRODUCT.md) · [Arquitetura proposta](docs/architecture/evolucao.md) · [SPECs](docs/specs/README.md) · [Roadmap](docs/plans/roadmap-evolucao.md)
-
-## Stack
-
-- **API**: FastAPI + SQLAlchemy + Alembic (`apps/api/`)
-- **Web**: Next.js 15 App Router + Server Components + Server Actions + CSS puro (`apps/web/`)
-- **SDK**: `evalops-python` (`packages/sdk-python/`)
-- Sem Tailwind, sem shadcn, sem CSS-in-JS. Apenas `lucide-react` no frontend.
-
-## Quality Gate
-
-- Overview: card com métricas, limites, amostras e resultado em PT-BR.
-- Settings: configuração persistente por projeto.
-- API: GET/PUT de configuração e GET de status calculado.
-- [Arquitetura, contrato, limites e roteiro de demonstração](docs/quality-gate.md).
-
-## Estado da entrega
-
-A main inclui tracing, avaliações, prompts/datasets, experimentos sintéticos, feedback, exports, Quality Gate, replay de chamada LLM, cotas, amostragem e melhorias de autorização/conta. Branches locais e relatórios posteriores não são automaticamente funcionalidades da main. Consulte o [inventário](docs/audits/estado-real-2026-11-09.md) para limites e validação por capacidade.
-
-## Layout
-
-```text
-apps/
-  api/                FastAPI backend
-  web/                Next.js dashboard
-packages/
-  sdk-python/         evalops-python SDK
-docs/
-  plans/              planos de execução
-  ops/                operação (migrations do banco)
-  audits/             auditorias de código e produto
-evalops-preview/      fonte visual do redesign (referência, não buildado)
-```
-
-## Quickstart local
-
-### 1) API
-```bash
-cd apps/api
-python -m venv .venv && source .venv/bin/activate
-pip install -c requirements.lock -e .[dev]
-alembic upgrade head
-uvicorn app.main:app --reload --port 8000
-```
-
-### 2) Seed
-```bash
-python scripts/seed_dev.py
-```
-
-### 3) Web
-```bash
-cd apps/web
-npm install
-npm run dev
-```
-
-Abrir `http://localhost:3000`. Login com a conta seed (`dev@local`/`devpassword`).
-
-## Testes
+Install Docker and Docker Compose v2. From a terminal:
 
 ```bash
-# Backend
-cd apps/api && pytest
-
-# Web
-cd apps/web && npm run test
+git clone https://github.com/rouggerxavier/EvalOps.git
+cd EvalOps
+docker compose up --build --wait
 ```
 
-## Docs
+Open [the local sign-up page](http://localhost:3000/register) and create a workspace. OpenAPI documentation is available at [localhost:8001/docs](http://localhost:8001/docs).
 
-- [Índice da documentação atual](docs/README.md)
-- [Quality Gate e demonstração](docs/quality-gate.md)
-- [Plano histórico do Quality Gate](docs/plans/quality-gate.md)
-- [Roadmap da evolução proposta](docs/plans/roadmap-evolucao.md)
-- [Especificações técnicas](docs/specs/README.md)
-- [Migrations do banco](docs/ops/database-migrations.md)
-- [Sistema visual atual](DESIGN.md)
-- `evalops-preview/DESIGN_NOTES.md` (referência histórica)
+Follow the [sample trace](docs/demo/README.md#send-a-sample-trace) to see data in the dashboard or run the [offline comparison](docs/demo/README.md#compare-two-prediction-sets) with the included JSON files. Both examples work without a model-provider API key. The current dashboard is primarily in Brazilian Portuguese.
 
-## Atalhos do app
+## Scope
 
-| Combo | Tela |
-|---|---|
-| `G O` | Visão geral |
-| `G T` | Traces |
-| `G E` | Avaliações |
-| `G X` | Experimentos |
-| `G P` | Prompts |
-| `G R` | Rubricas |
-| `G D` | Datasets |
-| `G K` | Chaves API |
-| `G S` | Settings |
-| `⌘K` / `/` | Focar busca |
-| `?` | Lista de atalhos |
+EvalOps imports offline predictions produced elsewhere. Template experiments synthesize responses, and trace replay repeats a single recorded model call. Full agent replay is outside the current scope. Treat the current API and SDK as early-stage interfaces.
 
-### Regressão offline — F0 e primeira vertical F1
+## Documentation
 
-A implementação de tarefas acrescenta snapshots imutáveis, modelos externos declarados, predições importadas e métricas tipadas. API, SDK/CLI e a página **Avaliações → Regressão offline** consultam os mesmos resultados persistidos. A comparação usa pares do mesmo snapshot e preserva a leitura legada por opt-in `view=task_v1`.
+- [Installation, local development, and troubleshooting](docs/quickstart.md)
+- [Demo walkthrough and screenshots](docs/demo/README.md)
+- [Python SDK and CLI](packages/sdk-python/README.md)
+- [Architecture, operations, and reference](docs/README.md)
+- [Changelog](CHANGELOG.md)
 
-Antes do rollout, aplique a migration 0014. Escopo, limites, testes e rollback estão em [F0/F1](docs/plans/f0-implementation-progress.md); as [SPECs](docs/specs/README.md) continuam como referência de evolução.
+The repository contains the FastAPI backend in `apps/api`, the Next.js dashboard in `apps/web`, and the Python SDK and CLI in `packages/sdk-python`.
 
-### Convites e gestão de membros
+## Community
 
-Convites exigem JWT pessoal e owner atual, com viewer como papel padrão e prazo
-fixo de 24 horas. `EVALOPS_INVITATIONS_ENABLED=false` mantém emissão e worker
-desligados mesmo com SMTP de recuperação configurado; leitura, revogação, aceite
-de links existentes e gestão de membros continuam disponíveis. Novos envios
-exigem SMTP/origem/Redis válidos e worker com `send_invitation_job` registrado.
-A emissão limita cada par organização/owner a dez pedidos por 300 segundos,
-sem fallback em memória. Retorno 503 pode significar envio já iniciado: confira a
-lista antes de reemitir. Contenção retorna 409 `membership_conflict`; repita apenas
-por um novo pedido explícito.
+See [Contributing](CONTRIBUTING.md) for setup and pull requests, the [Code of Conduct](CODE_OF_CONDUCT.md) for community expectations, and the [Security Policy](SECURITY.md) for private vulnerability reports.
 
-Migração, invariantes, testes dedicados e rollback: [R2](docs/security/r2-invitations-memberships.md).
+EvalOps is licensed under [Apache-2.0](LICENSE). Bundled third-party materials are identified in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

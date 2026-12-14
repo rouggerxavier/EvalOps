@@ -368,7 +368,7 @@ export default async function TraceDetailPage({ params, searchParams }: Props) {
 
       {tab === "evaluations" ? (
         evaluations ? (
-          <TraceEvaluations runs={evaluations.data} rubrics={rubricsRes.data} />
+          <TraceEvaluations runs={evaluations.data} rubrics={rubricsRes.data} renderedAt={Date.now()} />
         ) : (
           <Card title="Avaliações" subtitle="Falha ao carregar">
             <p className="muted" style={{ margin: 0 }}>Não foi possível buscar as avaliações. Recarregue a página.</p>

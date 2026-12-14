@@ -1,0 +1,62 @@
+[
+  {
+    "sample_id": "delivery-01",
+    "expected": 18,
+    "predicted": 19
+  },
+  {
+    "sample_id": "delivery-02",
+    "expected": 21,
+    "predicted": 21
+  },
+  {
+    "sample_id": "delivery-03",
+    "expected": 24,
+    "predicted": 23
+  },
+  {
+    "sample_id": "delivery-04",
+    "expected": 22,
+    "predicted": 22
+  },
+  {
+    "sample_id": "delivery-05",
+    "expected": 28,
+    "predicted": 29
+  },
+  {
+    "sample_id": "delivery-06",
+    "expected": 25,
+    "predicted": 25
+  },
+  {
+    "sample_id": "delivery-07",
+    "expected": 32,
+    "predicted": 31
+  },
+  {
+    "sample_id": "delivery-08",
+    "expected": 27,
+    "predicted": 27
+  },
+  {
+    "sample_id": "delivery-09",
+    "expected": 35,
+    "predicted": 36
+  },
+  {
+    "sample_id": "delivery-10",
+    "expected": 29,
+    "predicted": 29
+  },
+  {
+    "sample_id": "delivery-11",
+    "expected": 20,
+    "predicted": 19
+  },
+  {
+    "sample_id": "delivery-12",
+    "expected": 26,
+    "predicted": 26
+  }
+]

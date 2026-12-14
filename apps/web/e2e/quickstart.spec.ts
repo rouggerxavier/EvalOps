@@ -59,6 +59,15 @@ test("a new workspace can ingest and open a trace on the Docker stack", async ({
   expect(result.results).toHaveLength(1);
   const traceId = result.results[0].trace_id;
 
-  await page.goto(`${projectPath}/traces/${traceId}?environment=dev`);
+  const browserErrors: string[] = [];
+  page.on("pageerror", error => browserErrors.push(error.message));
+  await page.addInitScript(() => {
+    const now = Date.now.bind(Date);
+    Date.now = () => now() + 60_000;
+  });
+  await page.goto(`${projectPath}/traces?environment=dev`);
+  await page.getByRole("link", { name: "support.lookup", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/traces/${traceId}(?:\\?|$)`));
   await expect(page.getByRole("heading", { name: /^support\.lookup\b/, level: 1 })).toBeVisible();
+  expect(browserErrors).toEqual([]);
 });

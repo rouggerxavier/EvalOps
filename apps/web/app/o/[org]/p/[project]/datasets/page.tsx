@@ -167,7 +167,7 @@ export default async function DatasetsPage({ params, searchParams }: Props) {
               <input type="hidden" name="source" value="manual" />
               <label className="ops-form__field">
                 <span>Nome</span>
-                <input name="slug" placeholder="support-golden-set" minLength={2} pattern="[a-z0-9-]+" required />
+                <input name="slug" placeholder="support-golden-set" minLength={2} pattern="[a-z0-9\-]+" required />
               </label>
               <button type="submit" className="btn btn--primary">Criar dataset</button>
             </form>
