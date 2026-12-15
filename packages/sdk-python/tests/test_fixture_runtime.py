@@ -110,6 +110,13 @@ def test_lost_claim_response_is_retried_with_the_same_key_and_new_runs_use_new_k
     assert server.claim_keys[0] == server.claim_keys[1] != server.claim_keys[2]
 
 
+def test_api_outage_during_claim_does_not_consume_the_wall_time(tmp_path, monkeypatch):
+    server = Server(EXAMPLE, wall_time_s=2)
+    server.claim_errors = [httpx.ConnectError("down")] * 2
+    monkeypatch.setattr(runtime.time, "sleep", lambda _: time_sleep(1.2))
+    assert run(server, EXAMPLE, tmp_path)["status"] == "succeeded"
+
+
 @pytest.mark.parametrize("change,limits,reason,cost", [
     (None, {"max_cost_usd": "0.00200000"}, "policy:max_cost_usd", "0.00150000"),
     (None, {"max_tokens": 150}, "policy:max_tokens", "0.00150000"),

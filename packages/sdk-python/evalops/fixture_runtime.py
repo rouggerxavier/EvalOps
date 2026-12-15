@@ -152,21 +152,27 @@ def run_once(client, runner_id: str, fixture, evidence_dir, *, isolation: str = 
     tempfile.TemporaryFile(dir=evidence).close()  # an unwritable folder must not consume an admitted execution
     if isolation == "container":
         container_ready(image)
-    started, claim_key = time.monotonic(), str(uuid.uuid4())
-    lease = _retry(lambda: client.claim(runner_id, idempotency_key=claim_key), started + CLAIM_RETRY_S)
+    claim_key, attempts = str(uuid.uuid4()), []
+
+    def claim():
+        attempts.append(time.monotonic())
+        return client.claim(runner_id, idempotency_key=claim_key)
+
+    lease = _retry(claim, time.monotonic() + CLAIM_RETRY_S)
     if lease is None:
         return None
-    return _Run(client, lease, loaded, evidence, isolation, image, heartbeat_s, started).execute()
+    return _Run(client, lease, loaded, evidence, isolation, image, heartbeat_s, attempts).execute()
 
 
 class _Run:
-    def __init__(self, client, lease, fixture, evidence, isolation, image, heartbeat_s, started):
+    def __init__(self, client, lease, fixture, evidence, isolation, image, heartbeat_s, attempts):
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", lease["attempt_id"]):
             raise ValueError("unexpected attempt id")
         self.client, self.lease, self.fixture, self.isolation, self.image = client, lease, fixture, isolation, image
         self.limits = lease["manifest"]["limits"]
         self.interval = min(heartbeat_s or lease["heartbeat_interval_s"], lease["heartbeat_interval_s"])
-        self.confirmed, self.deadline = started, started + self.limits["wall_time_s"]
+        # Any attempt may have been the one granted, so the lease counts from the first; work counts from the last.
+        self.confirmed, self.deadline = attempts[0], attempts[-1] + self.limits["wall_time_s"]
         # Exclusive creation: an attempt that already left evidence here is never executed again.
         self.journal = open(evidence / f"{lease['attempt_id']}.jsonl", "x", encoding="utf-8")
         self.sealed = hashlib.sha256()

@@ -1,4 +1,4 @@
-import type { ImportedExecution } from "./execution-types";
+import type { BudgetSummary, ImportedExecution } from "./execution-types";
 
 const labels: Record<string, string> = { queued: "Na fila", running: "Em execução", cancelled: "Cancelada", succeeded: "Concluída", failed: "Falhou", uncertain: "Incerta", timed_out: "Tempo esgotado" };
 
@@ -16,10 +16,14 @@ export function executionStatus(execution: ImportedExecution, now = Date.now()) 
 
 export const unreportedCosts = { unknown: "Desconhecido", not_measured: "Não medido" };
 
+export function ledgerSpend(budget: BudgetSummary) {
+  return budget.known_spent_usd ?? (budget.state === "unknown" ? unreportedCosts.unknown : "Ainda não conhecido");
+}
+
 /** Reserved runs read the ledger; imported captures only repeat what the producer declared. */
 export function spend(execution: ImportedExecution) {
   const budget = execution.control?.budget;
-  if (budget) return budget.known_spent_usd ?? (budget.state === "unknown" ? unreportedCosts.unknown : "Ainda não conhecido");
+  if (budget) return ledgerSpend(budget);
   const cost = execution.attempts.at(-1)?.result.cost;
   if (!cost) return "Sem dados";
   return cost.state === "provided" ? `${cost.amount_usd} (declarado)` : unreportedCosts[cost.state];
