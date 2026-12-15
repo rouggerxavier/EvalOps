@@ -11,7 +11,7 @@ anyio==4.16.0
     #   httpx
     #   starlette
     #   watchfiles
-argon2-cffi==23.1.0
+argon2-cffi==25.1.0
     # via evalops-api (pyproject.toml)
 argon2-cffi-bindings==26.1.0
     # via argon2-cffi
@@ -72,7 +72,9 @@ opentelemetry-api==1.45.2
 packaging==26.3
     # via pytest
 pluggy==1.7.0
-    # via pytest
+    # via
+    #   pytest
+    #   pytest-cov
 psycopg==3.3.8
     # via evalops-api (pyproject.toml)
 psycopg-binary==3.3.8 ; implementation_name != 'pypy'
@@ -95,7 +97,7 @@ pytest==9.2.0
     # via
     #   evalops-api (pyproject.toml)
     #   pytest-cov
-pytest-cov==5.0.0
+pytest-cov==7.1.0
     # via evalops-api (pyproject.toml)
 python-dotenv==1.2.4
     # via uvicorn
