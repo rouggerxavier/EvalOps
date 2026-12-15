@@ -13,7 +13,7 @@ Nenhum provider é chamado e nenhum valor é cobrado. Os custos vêm do arquivo 
 
 Toda chamada de modelo ou ferramenta é um pedido do harness ao supervisor. O supervisor confere o limite antes de cada efeito, responde com o fixture e grava um diário local.
 
-O harness roda com `docker run --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 65534:65534 --memory 256m --cpus 1 --pids-limit 64`, sem montar arquivos. Antes da primeira chamada, ele verifica se existe rota de rede. Se existir, a execução falha com `policy:egress_not_denied`.
+O harness roda com `docker run --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 65534:65534 --memory 256m --cpus 1 --pids-limit 64`, sem montar arquivos e com as variáveis de proxy vazias, para o Docker não copiar as do host. Antes da primeira chamada, ele verifica se existe rota de rede. Se existir, a execução falha com `policy:egress_not_denied`.
 
 `--isolation process` roda o harness sem container. Use essa opção só para desenvolver: ela **não** nega a rede, e o relatório registra `isolation=process`.
 
@@ -100,7 +100,7 @@ Use o botão na tela ou `evalops execution-cancel EXECUTION_ID`. O runner perceb
 
 Preserve esses arquivos. Um `ATTEMPT_ID.jsonl` existente impede que a mesma tentativa rode outra vez.
 
-O runner tenta publicar o relatório três vezes. Se a API continuar fora, o desfecho e o custo ficam só nesse arquivo, e a execução vira incerta quando o lease vencer.
+O runner repete a publicação até o lease vencer. Se a API continuar fora, o desfecho e o custo ficam só nesse arquivo, e a execução vira incerta quando o lease vencer.
 
 ## Limites
 

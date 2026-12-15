@@ -108,7 +108,11 @@ for (const width of [1280, 375]) {
     await expect.poll(() => events("killed", "tool_started"), { timeout: 30_000 }).toBe(1);
     killed.child.kill("SIGKILL");
     await killed.done;
-    await expect.poll(async () => { await page.reload(); return heading("Sem sinal do runner").count(); }, { timeout: 90_000, intervals: [5_000] }).toBe(1);
+    await expect.poll(async () => {
+      await page.reload();
+      await expect(heading("Execução controlada")).toBeVisible();  // the loading screen streams first
+      return heading("Sem sinal do runner").count();
+    }, { timeout: 90_000, intervals: [5_000] }).toBe(1);
     await expect(page.getByRole("note")).toContainText("nenhuma chamada é repetida");
     const restarted = await worker(fixtures.slow, "killed").done;
     expect([restarted.code, JSON.parse(restarted.output)]).toEqual([0, { lease: null }]);
@@ -117,6 +121,7 @@ for (const width of [1280, 375]) {
     await expect(page.getByRole("note")).toContainText("O gasto é desconhecido, não zero. A reserva de USD 0.01000000 continua retida.");
     await expect(page.getByRole("note")).toContainText("O slot de paralelismo também continua retido");
     await expect(page.getByText("Desconhecido", { exact: true })).toBeVisible();
+    await expect(page.getByText("O EvalOps encerrou esta tentativa sem aceitar um relatório do runner.")).toBeVisible();
     expect(events("killed", "model_started")).toBe(1);
     const balance = await (await request.get(`${API}/executions/${uncertain}/budget`, { headers })).json();
     expect([balance.held_usd, balance.known_spent_usd, balance.slots_active, balance.entries.length]).toEqual(["0.01000000", null, true, 1]);

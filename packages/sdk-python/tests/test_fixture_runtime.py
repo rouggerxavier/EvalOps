@@ -14,6 +14,7 @@ import pytest
 
 from evalops import cli, fixture_runtime as runtime
 
+time_sleep = time.sleep
 EXAMPLE = Path(__file__).resolve().parents[3] / "examples" / "fixture-runner" / "two-turn.json"
 
 
@@ -185,6 +186,55 @@ def test_cancel_during_a_model_call_reports_unknown_cost_instead_of_zero(tmp_pat
     assert server.reports[0]["cost"] == {"state": "unknown"}
 
 
+def test_harness_killed_during_a_tool_still_reports_the_known_cost(tmp_path, monkeypatch):
+    path = write(tmp_path, lambda f: f["tools"][0].update(delay_ms=400))
+    original, children = runtime.subprocess.Popen, []
+    def spawn(*args, **kwargs):
+        children.append(original(*args, **kwargs))
+        return children[0]
+    monkeypatch.setattr(runtime.subprocess, "Popen", spawn)
+    record = runtime._Run._record
+    def killing(self, event, **fields):
+        record(self, event, **fields)
+        if event == "tool_started":
+            children[0].kill()  # the reply is written to a pipe nobody reads
+            children[0].wait()
+    monkeypatch.setattr(runtime._Run, "_record", killing)
+    server = Server(path)
+    assert run(server, path, tmp_path)["status"] == "failed"
+    assert server.reports[0]["exit_reason"].startswith("infra:harness_exited")
+    assert server.reports[0]["cost"]["amount_usd"] == "0.00150000"
+
+
+def test_unwritable_evidence_directory_is_refused_before_claiming(tmp_path):
+    (tmp_path / "evidence").mkdir()
+    (tmp_path / "evidence").chmod(0o500)
+    server = Server(EXAMPLE)
+    try:
+        if os.access(tmp_path / "evidence", os.W_OK):
+            pytest.skip("running as a user that ignores permissions")
+        with pytest.raises(OSError):
+            run(server, EXAMPLE, tmp_path)
+    finally:
+        (tmp_path / "evidence").chmod(0o700)
+    assert server.claim_keys == []
+
+
+def test_publication_is_retried_until_the_lease_ends(tmp_path, monkeypatch):
+    waits = []
+    monkeypatch.setattr(runtime.time, "sleep", waits.append)
+    server = Server(EXAMPLE)
+    server.complete_errors = [httpx.ConnectError("restarting")] * 8
+    assert run(server, EXAMPLE, tmp_path)["accepted"] is True
+    assert len(server.reports) == 9 and max(waits) <= 5
+    server = Server(EXAMPLE)
+    server.lease.update(attempt_id="attempt_2", lease_ttl_s=2)
+    server.complete_errors = [httpx.ConnectError("down")] * 1000
+    monkeypatch.setattr(runtime.time, "sleep", lambda seconds: time_sleep(0.05))
+    with pytest.raises(httpx.ConnectError):
+        run(server, EXAMPLE, tmp_path)
+
+
 def test_unreported_charge_blocks_the_next_paid_call(tmp_path):
     path = write(tmp_path, lambda f: f["model"][0].update(cost_usd=None))
     server = Server(path)
@@ -269,7 +319,10 @@ def test_container_command_denies_network_credentials_and_host_files():
     joined = " ".join(command[:-1])
     for flag in ("--network none", "--read-only", "--cap-drop ALL", "--security-opt no-new-privileges", "--memory 256m", "--cpus 1", "--pids-limit 64", "--pull never"):
         assert flag in joined
-    assert "-v" not in command and "-e" not in command and "--env" not in joined
+    assert "-v" not in command and "-e" not in command and "--volume" not in joined
+    passed = [command[index + 1] for index, part in enumerate(command) if part == "--env"]
+    # The Docker CLI copies proxy URLs, with their passwords, from its own config unless they are set here.
+    assert {"HTTP_PROXY=", "https_proxy=", "ALL_PROXY="} <= set(passed) and all(value.endswith("=") for value in passed)
 
 
 def test_harness_child_receives_no_credentials(tmp_path, monkeypatch):

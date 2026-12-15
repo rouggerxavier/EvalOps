@@ -7,6 +7,7 @@ export type ImportedExecution = {
     cost: { state: "provided" | "unknown" | "not_measured"; amount_usd: string | null; measurement_source: string | null; pricing_version: string | null };
     input_bindings: { snapshot_hash: string; prediction_hash: string | null }; producer: string; provenance: "partial";
     warnings: string[]; budget_reserved: null; decision: null;
+    terminal_source?: string;  // controlled runs only: "runner_report", or the reason the API closed the attempt itself
   } }[];
 };
 

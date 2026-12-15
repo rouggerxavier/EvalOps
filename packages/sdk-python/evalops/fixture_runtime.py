@@ -26,7 +26,8 @@ PRICING_VERSION = "evalops-fixture@1"
 IMAGE = "python:3.12-slim"
 SAFE_EFFECTS = {"read", "simulated_write"}
 MAX_LINE = 1_000_000
-PUBLISH_ATTEMPTS = 3
+CLAIM_RETRY_S = 30
+PROXY_VARIABLES = ("HTTP_PROXY", "HTTPS_PROXY", "FTP_PROXY", "ALL_PROXY", "NO_PROXY")
 REMOVAL_TIMEOUT_S = 20
 
 
@@ -89,9 +90,11 @@ def harness_command(isolation: str, name: str, image: str) -> list:
     source = Path(__file__).with_name("_fixture_harness.py").read_text(encoding="utf-8")
     if isolation == "process":
         return [sys.executable, "-I", "-c", source]
+    # Without these, the Docker CLI copies proxy URLs, which may carry a password, from its own config.
+    proxies = [part for name in PROXY_VARIABLES for value in (name, name.lower()) for part in ("--env", f"{value}=")]
     return ["docker", "run", "--rm", "--interactive", "--pull", "never", "--name", name, "--network", "none", "--read-only",
             "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--user", "65534:65534", "--memory", "256m",
-            "--cpus", "1", "--pids-limit", "64", image, "python", "-I", "-c", source]
+            "--cpus", "1", "--pids-limit", "64", *proxies, image, "python", "-I", "-c", source]
 
 
 def container_ready(image: str) -> None:
@@ -125,15 +128,17 @@ def _transient(error: Exception) -> bool:
     return isinstance(error, httpx.TransportError)
 
 
-def _retry(call):
+def _retry(call, deadline):
     """Claim and complete are idempotent, so a lost response is repeated with the same key or body."""
-    for attempt in range(PUBLISH_ATTEMPTS):
+    delay = 1
+    while True:
         try:
             return call()
         except httpx.HTTPError as error:
-            if attempt == PUBLISH_ATTEMPTS - 1 or not _transient(error):
+            if not _transient(error) or time.monotonic() + delay >= deadline:
                 raise
-        time.sleep(2 ** attempt)
+        time.sleep(delay)
+        delay = min(delay * 2, 5)
 
 
 def run_once(client, runner_id: str, fixture, evidence_dir, *, isolation: str = "container", image: str = IMAGE,
@@ -144,10 +149,11 @@ def run_once(client, runner_id: str, fixture, evidence_dir, *, isolation: str = 
     loaded = load_fixture(fixture)
     evidence = Path(evidence_dir)
     evidence.mkdir(parents=True, exist_ok=True)
+    tempfile.TemporaryFile(dir=evidence).close()  # an unwritable folder must not consume an admitted execution
     if isolation == "container":
         container_ready(image)
     started, claim_key = time.monotonic(), str(uuid.uuid4())
-    lease = _retry(lambda: client.claim(runner_id, idempotency_key=claim_key))
+    lease = _retry(lambda: client.claim(runner_id, idempotency_key=claim_key), started + CLAIM_RETRY_S)
     if lease is None:
         return None
     return _Run(client, lease, loaded, evidence, isolation, image, heartbeat_s, started).execute()
@@ -182,7 +188,7 @@ class _Run:
             self._write({"event": "outcome", **report})
             accepted = True
             try:
-                _retry(lambda: self.client.complete(self.lease, report))
+                _retry(lambda: self.client.complete(self.lease, report), self.confirmed + self.lease["lease_ttl_s"])
                 self._write({"event": "report_accepted"})
             except httpx.HTTPStatusError as error:
                 accepted = False  # the API keeps a refused report as late evidence without changing the terminal state
@@ -248,7 +254,10 @@ class _Run:
             return True
         self.child.kill()
         self.child.wait()
-        self.child.stdin.close()
+        try:
+            self.child.stdin.close()
+        except OSError:
+            pass  # flushes a reply that the dead harness never read
         self.child.stdout.close()
         return self.isolation == "process" or container_gone(self.container)
 

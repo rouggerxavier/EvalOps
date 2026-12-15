@@ -14,6 +14,17 @@ export function executionStatus(execution: ImportedExecution, now = Date.now()) 
   return { label: labels[execution.status] ?? execution.status, tone };
 }
 
+export const unreportedCosts = { unknown: "Desconhecido", not_measured: "Não medido" };
+
+/** Reserved runs read the ledger; imported captures only repeat what the producer declared. */
+export function spend(execution: ImportedExecution) {
+  const budget = execution.control?.budget;
+  if (budget) return budget.known_spent_usd ?? (budget.state === "unknown" ? unreportedCosts.unknown : "Ainda não conhecido");
+  const cost = execution.attempts.at(-1)?.result.cost;
+  if (!cost) return "Sem dados";
+  return cost.state === "provided" ? `${cost.amount_usd} (declarado)` : unreportedCosts[cost.state];
+}
+
 /** Why the outcome is open and what stays blocked; null when there is nothing uncertain to explain. */
 export function uncertaintyNotes(execution: ImportedExecution, now = Date.now()): string[] | null {
   const budget = execution.control?.budget;
