@@ -1,6 +1,6 @@
 export type ImportedExecution = {
   id: string; project_id: string; environment: string; mode: string; status: string;
-  manifest_hash: string; manifest: Record<string, unknown>; capture_origin: "external_import" | "controlled_runner"; control?: { plan_id: string; cancel_requested_at: string | null }; decision: null;
+  manifest_hash: string; manifest: Record<string, unknown>; capture_origin: "external_import" | "controlled_runner"; control?: { plan_id: string; cancel_requested_at: string | null; lease: ExecutionLease | null; budget: BudgetSummary | null }; decision: null;
   attempts: { id: string; attempt_number: number; result_hash: string; result: {
     status: string; exit_reason: string; started_at: string; ended_at: string;
     prediction_set_id: string | null; trace_ids: string[]; capture_status: string;
@@ -11,4 +11,6 @@ export type ImportedExecution = {
 };
 
 export type ExecutionPlan = { id: string; project_id: string; environment: string; runner_id: string; manifest_hash: string; manifest: Record<string, unknown>; policy_revision_id: string; organization_budget_revision_id: string };
-export type ExecutionBudget = { execution_id: string; currency: "USD"; state: string; slots_active: boolean; reserved_limit_usd: string; known_spent_usd: string | null; held_usd: string; entries: { id: string; kind: string; amount_usd: string; measurement_source: string; pricing_version: string }[] };
+export type ExecutionLease = { attempt_id: string; runner_id: string; state: "active" | "completed" | "expired" | "lost"; claimed_at: string; heartbeat_at: string | null; expires_at: string; ended_at: string | null };
+export type BudgetSummary = { state: "reserved" | "unknown" | "settled"; slots_active: boolean; reserved_limit_usd: string; known_spent_usd: string | null; held_usd: string };
+export type ExecutionBudget = BudgetSummary & { execution_id: string; currency: "USD"; entries: { id: string; kind: string; amount_usd: string; measurement_source: string; pricing_version: string }[] };

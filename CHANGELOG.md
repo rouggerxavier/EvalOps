@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Added
+
+- `evalops runner-fixture` runs one leased execution with a fake two-turn model
+  and fake tools in a container without network. See the
+  [fixture runner runbook](docs/runbooks/fixture-runner.md).
+- The executions screens show the budget hold, known or unknown spend, runner
+  lease, attempt, and why an outcome is uncertain.
+
+### Changed
+
+- `dispatch` and `dispatch_available` now report whether the project policy and
+  the organization budget are enabled, instead of always `false`. The API still
+  runs no code, and `managed_sandbox` stays `false`.
+
 ## 0.1.0
 
 Initial versioned release of EvalOps Studio.

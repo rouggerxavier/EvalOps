@@ -117,6 +117,38 @@ def test_single_lease_heartbeat_and_exact_settlement_once():
             db.rollback()
 
 
+def test_dispatch_is_announced_only_while_policy_and_budget_allow_it():
+    headers, project, _ = h.bootstrap()
+    runner = create_runner(headers, project)
+    issued = credential(headers, runner)
+    def announced():
+        owner = h.client.get(f"/v1/projects/{project}/capabilities", headers=headers).json()["execution_capabilities"]
+        scoped = h.client.get(f"/v1/runners/{runner['id']}/capabilities", headers={"X-EvalOps-Runner-Key": issued["key"]}).json()
+        assert owner["managed_sandbox"] is scoped["managed_sandbox"] is False
+        return owner["dispatch"], scoped["dispatch_available"], credential(headers, runner)["dispatch_available"]
+    assert announced() == (False,) * 3
+    configure(headers, project, organization=False)
+    assert announced() == (False,) * 3
+    response = h.client.put(f"/v1/projects/{project}/organization-execution-budget", headers={**headers, "If-Match": "0"},
+                            json={"enabled": True, "monthly_budget_usd": "1", "max_parallel": 1})
+    assert response.status_code == 200 and announced() == (True,) * 3
+    response = h.client.put(f"/v1/projects/{project}/execution-policy", headers={**headers, "If-Match": "1", "Idempotency-Key": "off"}, json={"enabled": False})
+    assert response.status_code == 200 and announced() == (False,) * 3
+
+
+def test_listing_shows_the_same_hold_as_the_budget_endpoint():
+    ctx = setup()
+    lease = leased(ctx)
+    def listed():
+        rows = h.client.get(f"/v1/projects/{ctx['project']}/executions", headers=ctx["headers"]).json()["data"]
+        summary = next(row for row in rows if row["id"] == ctx["execution"])["control"]["budget"]
+        assert summary == {key: budget(ctx)[key] for key in summary}
+        return summary
+    assert listed() == {"state": "reserved", "slots_active": True, "reserved_limit_usd": "1.00000000", "known_spent_usd": None, "held_usd": "1.00000000"}
+    finish(ctx, lease, report(amount=None)).raise_for_status()
+    assert listed() == {"state": "unknown", "slots_active": False, "reserved_limit_usd": "1.00000000", "known_spent_usd": None, "held_usd": "1.00000000"}
+
+
 def test_unknown_cost_keeps_hold_but_frees_slot_after_ack():
     ctx = setup(parallel=1)
     lease = leased(ctx)

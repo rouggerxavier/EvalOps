@@ -24,6 +24,13 @@ class ExecutionCreate(Contract):
     plan_id: str = Field(min_length=1, max_length=64)
 
 
+def dispatch_enabled(db, project):
+    """Owner opt-in on both levels; disabling either one is the rollback switch."""
+    policy = db.query(m.ExecutionPolicyRevision).filter_by(project_id=project.id).order_by(m.ExecutionPolicyRevision.version.desc()).first()
+    organization = budget.current_budget(db, project.organization_id)
+    return bool(policy and policy.content["enabled"] and organization and organization.content["enabled"])
+
+
 def approved(db, actor, project_id, manifest, runner_id):
     project = s.project_access(db, actor, project_id, "read")
     if actor.environment and actor.environment != manifest.environment:

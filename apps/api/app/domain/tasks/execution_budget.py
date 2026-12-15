@@ -37,6 +37,14 @@ def usd(value):
     return (Decimal(value) * USD_QUANTUM).quantize(USD_QUANTUM)
 
 
+def summary(reservation):
+    """An unknown charge stays null and keeps its hold; it is never shown as zero."""
+    return {"state": reservation.state, "slots_active": reservation.active,
+            "reserved_limit_usd": format(usd(reservation.reserved_units), "f"),
+            "known_spent_usd": format(usd(reservation.spent_units), "f") if reservation.spent_units is not None else None,
+            "held_usd": format(usd(reservation.reserved_units if reservation.state != "settled" else 0), "f")}
+
+
 def lock_project(db, project_id):
     db.query(m.Project).filter_by(id=project_id).update({m.Project.name: m.Project.name}, synchronize_session=False)
 

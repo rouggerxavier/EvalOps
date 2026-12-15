@@ -1,6 +1,6 @@
 # Planos selados e admissão de execução
 
-Esta entrega F4 prepara planos, reserva orçamento e permite cancelar antes do lease. O protocolo de [leases e terminalização](runner-leases.md) permite ao runner obter trabalho, renovar o lease e informar o desfecho. A API não inicia processos; dispatch continua false até a entrega do runtime de fixtures.
+Esta entrega F4 prepara planos, reserva orçamento e permite cancelar antes do lease. O protocolo de [leases e terminalização](runner-leases.md) permite ao runner obter trabalho, renovar o lease e informar o desfecho. A API não inicia processos; o [runner de fixtures](../runbooks/fixture-runner.md) executa no ambiente do cliente.
 
 ## Autoridade e orçamento
 
@@ -15,7 +15,7 @@ Novo plano exige read+write; admissão exige read+write+evaluate, pois a execuç
 1. POST `/v1/projects/{p}/execution-plans` com `{runner_id,manifest}` e Idempotency-Key. Manifest segue contrato do importador, mas modos dispatcháveis são local_model/application_adapter/agent_behavioral. Replay LLM continua na superfície legada; offline_predictions não precisa de runner. Modo agêntico exige fixtures declaradas. Servidor valida fontes, ambiente, snapshot hash, runner e policy, limites e budget habilitado.
 2. GET `/v1/execution-plans/{id}` consulta manifest/hash, runner e revisões seladas. GET de lista em `/v1/projects/{p}/execution-plans` tem paginação autorizada. Criar plano não reserva nem executa.
 3. POST `/v1/projects/{p}/executions` com `{plan_id}` e Idempotency-Key retorna 202/queued. Policy/budget devem continuar nas versões seladas no momento da admissão. Reserva é atômica por organização/projeto, antes da fila. Mesma operação não duplica hold; quota excedida retorna 402 e paralelismo 429, sem linhas parciais.
-4. GET `/v1/executions/{id}/budget` mostra teto, hold, gasto conhecido/ausente, slots e ledger. Não inferir gasto zero de ausência. Importações externas não possuem essa reserva.
+4. GET `/v1/executions/{id}/budget` mostra teto, hold, gasto conhecido/ausente, slots e ledger. A listagem e o detalhe trazem o mesmo resumo, sem o ledger, em `control.budget`. Não inferir gasto zero de ausência. Importações externas não possuem essa reserva.
 5. POST `/v1/executions/{id}/cancel` é idempotente. Em queued, prova ausência de lease e libera hold/slot com settlement conhecido zero. Em running, apenas solicita cancelamento; terminalização depende de ack do runner via complete. Owner pode parar trabalho oculto sem receber manifest/fontes; principal continua sujeito às fontes. Execução importada não é cancelável por esse controle.
 
 SDK: `create_execution_plan`, `get_execution_plan`, `enqueue_execution`, `execution_budget`, `cancel_execution`. Web: Avaliações > Execuções e evidências, preparar plano por arquivo/editor JSON, conferir manifest, reservar/enfileirar e cancelar. Owner configura budget organizacional na página de runners.

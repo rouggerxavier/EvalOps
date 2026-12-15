@@ -6,7 +6,9 @@ read-only repository access and GitHub Actions pinned to full commit SHAs.
 
 - `test-api` runs the FastAPI suite with the Python 3.12 constraints file.
 - `migrate-postgres` migrates a clean PostgreSQL 16 instance and exercises
-  database, Redis, and concurrency contracts.
+  database, Redis, and concurrency contracts. It also runs the
+  [fixture runner](fixture-runner.md) with a fake model and fake tools in a
+  container without network.
 - `test-sdk` runs the Python SDK matrix from 3.9 through 3.12. The development
   extra uses pytest 8 on Python 3.9. Use an isolated test environment and an
   explicit `--basetemp` for that legacy interpreter.
