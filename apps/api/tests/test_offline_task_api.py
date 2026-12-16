@@ -408,3 +408,15 @@ def test_classification_api_shares_facts_and_rejects_task_mismatch():
     assert [sample["sample_id"] for sample in failures] == ["1", "3"]
     assert all(sample["decision"] is None and sample["category"] == "observed_error" for sample in failures)
     post(f"/projects/{project}/experiments", {"name": "Unsupported classification comparison", "dataset_id": dataset["id"], "snapshot_id": snap["id"], "environment": "dev", "variants": [{"name": "v1", "model_version_id": model["id"]}]}, key, expected=422)
+
+
+def test_dataset_list_names_every_task_type():
+    headers, project, _ = bootstrap()
+    regression = {"slug": "prices", "task_type": "regression", "task_schema": {"target": {"name": "price", "unit": "BRL"}}, "access": {"environment": "dev"}, "items": []}
+    classification = {"slug": "labels", "task_type": "classification", "task_schema": {"task_type": "classification", "label_set": ["no", "yes"], "positive_label": "yes"}, "access": {"environment": "dev"}, "items": []}
+    post(f"/projects/{project}/datasets", regression, headers)
+    post(f"/projects/{project}/datasets", classification, headers)
+    rows = client.get(f"/v1/projects/{project}/datasets", headers=headers).json()["data"]
+    assert {row["slug"]: row.get("task_type") for row in rows} == {"prices": "regression", "labels": "classification"}
+    invalid = client.post(f"/v1/projects/{project}/datasets", headers=headers, json={**classification, "items": "secret"})
+    assert invalid.status_code == 422 and invalid.json() == {"detail": "invalid_task_payload"}

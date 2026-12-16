@@ -13,6 +13,7 @@ import LightPillar from "@/components/LightPillar";
 import { MarketingFooter } from "@/components/MarketingFooter";
 import { MarketingNav } from "@/components/MarketingNav";
 import { SDKShowcase } from "@/components/SDKShowcase";
+import { StartLink } from "@/components/StartLink";
 
 const heroMockMetrics = [
   { label: "Traces", value: "14,287", trend: "+12.4% vs 24h", tone: "good", spark: "M4,38 L20,34 L36,36 L52,24 L68,28 L84,18 L100,22 L116,12" },
@@ -77,10 +78,7 @@ export default function HomePage() {
             Tracing, rubricas e experimentos LLMOps fornecem as evidências para decidir.
           </p>
           <div className="hero__cta">
-            <Link className="mk-btn mk-btn--primary mk-btn--lg" href="/register">
-              Comece a medir qualidade
-              <ArrowRight />
-            </Link>
+            <StartLink className="mk-btn mk-btn--primary mk-btn--lg" label="Comece a medir qualidade"><ArrowRight /></StartLink>
             <Link className="mk-btn mk-btn--secondary mk-btn--lg" href="/docs">
               <BookOpen />
               Ler a documentação

@@ -36,6 +36,12 @@
 - The worker writes the same structured JSON logs as the API. They now include
   the daily cleanup counts.
 
+### Fixed
+
+- Task, runner, and execution endpoints now commit before they respond. Seven of
+  them, including credential revocation, budget updates, cancellation, and
+  runner completion, could report success and then fail to save the change.
+
 ### Upgrade notes
 
 - Migration `0024_trace_retention` adds two columns and four indexes built
