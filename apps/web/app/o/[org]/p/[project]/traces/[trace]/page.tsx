@@ -10,6 +10,7 @@ import { Copyable } from "@/components/ui/Copyable";
 import { JsonBlock } from "@/components/ui/JsonBlock";
 import { Metric } from "@/components/ui/Metric";
 import { RagPanel } from "@/components/ui/RagPanel";
+import { ActionForm } from "@/components/ui/ActionForm";
 import { createTraceFeedbackAction } from "@/lib/actions";
 import {
   getRubrics,
@@ -554,7 +555,7 @@ export default async function TraceDetailPage({ params, searchParams }: Props) {
                 Feedback registrado com sucesso.
               </div>
             ) : null}
-            {canWrite ? <form
+            {canWrite ? <ActionForm
               action={createTraceFeedbackAction}
               style={{ display: "flex", flexDirection: "column", gap: 10 }}
             >
@@ -580,7 +581,7 @@ export default async function TraceDetailPage({ params, searchParams }: Props) {
               <button type="submit" className="btn btn--sm btn--primary" style={{ justifyContent: "center" }}>
                 Enviar feedback
               </button>
-            </form> : null}
+            </ActionForm> : null}
           </Card>
         </div>
       ) : null}

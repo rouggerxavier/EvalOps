@@ -15,7 +15,6 @@ type FlashRule = {
 
 const FLASH_RULES: FlashRule[] = [
   { key: "created", tone: "ok", title: "Criado", message: "Recurso criado com sucesso." },
-  { key: "revoked", tone: "ok", title: "Revogado", message: "Chave API revogada." },
   { key: "versioned", tone: "ok", title: "Nova versão", message: "Versão registrada." },
   { key: "feedback", tone: "ok", title: "Feedback", message: "Feedback registrado." },
   { key: "built", tone: "ok", title: "Dataset", message: "Dataset construído a partir de traces." },

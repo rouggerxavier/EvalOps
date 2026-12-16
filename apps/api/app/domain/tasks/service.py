@@ -255,6 +255,8 @@ def create_dataset(db, actor, project_id, payload):
     if payload.task_type != payload.task_schema.task_type:
         raise HTTPException(422, "task_schema_mismatch")
     content = SnapshotContent(task_schema=payload.task_schema, items=payload.items)
+    if db.query(m.Dataset.id).filter_by(project_id=project_id, slug=payload.slug).first():
+        raise HTTPException(409, "dataset_slug_taken")
     dataset = m.Dataset(id=new_id("dts"), project_id=project_id, slug=payload.slug,
                         description=payload.description, task_type=payload.task_type,
                         task_schema=payload.task_schema.model_dump(mode="json"), access_label=label)

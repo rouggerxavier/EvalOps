@@ -27,12 +27,12 @@ test("shell gets read data for everyone but plan/usage only with server admin pe
   }
 });
 
-test("direct keys route denies before keys and flash secrets are fetched", async () => {
+test("direct keys route denies before keys are fetched", async () => {
   const { default: Page } = loadTs("app/o/[org]/p/[project]/keys/page.tsx", {
     "@/lib/api": { hasAuthToken: async () => true, resolveProject: async () => resolved(["read", "write"]), getApiKeys: () => assert.fail("keys fetched") },
-    "@/lib/flash": { consumeApiKeyFlash: () => assert.fail("secret read") },
+    "./CreateKeyForm": { CreateKeyForm: () => assert.fail("creation offered without permission") },
   });
-  const html = render(await Page({ params, searchParams: Promise.resolve({ created: "1" }) }));
+  const html = render(await Page({ params, searchParams: Promise.resolve({}) }));
   assert.match(html, /Acesso restrito/); assert.doesNotMatch(html, /<form|Criar chave/);
 });
 

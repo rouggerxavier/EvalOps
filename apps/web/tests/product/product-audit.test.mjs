@@ -72,7 +72,7 @@ test("empty environment filter beats the cookie, and the chip can clear it", asy
 });
 
 test("evaluate scope can be created on screen and is not preselected", () => {
-  const keys = read(`${PROJECT}/keys/page.tsx`);
+  const keys = read(`${PROJECT}/keys/CreateKeyForm.tsx`);
   assert.match(keys, /name="scopes" value="evaluate"/);
   const evaluateScope = keys.match(/name="scopes" value="evaluate"[^>]*/)?.[0] ?? "";
   assert.doesNotMatch(evaluateScope, /defaultChecked/);
