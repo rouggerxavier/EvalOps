@@ -12,7 +12,7 @@ function form(environment, extra = {}) {
 function harness({ session = { token: "personal-session" }, api = {} } = {}) {
   const calls = [];
   const { hideTraceAction } = loadTs("lib/actions/index.ts", {
-    "next/headers": {}, "@/lib/flash": {},
+    "next/headers": {},
     "@/lib/auth": { getSession: async () => session },
     "next/cache": { revalidatePath: (path) => calls.push(["revalidate", path]) },
     "next/navigation": { redirect: (url) => { throw Object.assign(new Error(url), { redirect: true }); } },

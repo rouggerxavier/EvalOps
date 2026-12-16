@@ -32,6 +32,7 @@ const SAFE_HTTP_MESSAGES: Record<number, string> = {
 const SAFE_DETAIL_MESSAGES: Record<string, string> = {
   project_slug_taken: "Este slug já está em uso nesta organização. Escolha outro.",
   organization_slug_taken: "Este slug de organização já está em uso. Escolha outro.",
+  dataset_slug_taken: "Já existe um dataset com este nome. Escolha outro.",
   api_key_not_revoked: "Revogue a chave antes de excluí-la.",
   invalid_rubric: "Rubrica inválida. Confira o YAML e tente novamente.",
   sampling_rubric_required: "Informe a rubrica e sua versão juntas.",

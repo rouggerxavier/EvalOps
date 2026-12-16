@@ -28,7 +28,7 @@ for (const environment of [undefined, "", "prod"]) {
     for (const failure of [false, true]) {
       let requested;
       const { compareTracesAction } = loadTs("lib/actions/index.ts", {
-        "next/headers": {}, "next/cache": {}, "@/lib/flash": {},
+        "next/headers": {}, "next/cache": {},
         "next/navigation": { redirect: (url) => { throw Object.assign(new Error(url), { redirect: true }); } },
         "next/dist/client/components/redirect-error": { isRedirectError: (error) => error.redirect === true },
         "@/lib/api": { compareTraces: async (body) => { requested = body; if (failure) throw new Error("Comparison failed"); } },
@@ -52,7 +52,7 @@ for (const environment of [undefined, "", "prod"]) {
 
 test("compare action drops untrusted environments and encodes trace IDs in its redirect", async () => {
   const { compareTracesAction } = loadTs("lib/actions/index.ts", {
-    "next/headers": {}, "next/cache": {}, "@/lib/flash": {},
+    "next/headers": {}, "next/cache": {},
     "next/navigation": { redirect: (url) => { throw Object.assign(new Error(url), { redirect: true }); } },
     "next/dist/client/components/redirect-error": { isRedirectError: (error) => error.redirect === true },
     "@/lib/api": { compareTraces: async () => {} },

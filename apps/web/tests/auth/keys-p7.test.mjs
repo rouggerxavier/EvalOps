@@ -6,17 +6,20 @@ const page = readFileSync(
   new URL("../../app/o/[org]/p/[project]/keys/page.tsx", import.meta.url),
   "utf8",
 );
+const createForm = readFileSync(
+  new URL("../../app/o/[org]/p/[project]/keys/CreateKeyForm.tsx", import.meta.url),
+  "utf8",
+);
 const actions = readFileSync(
   new URL("../../app/o/[org]/p/[project]/keys/ApiKeyActions.tsx", import.meta.url),
   "utf8",
 );
 
-test("keys: page keeps create flow, flash secret and authenticated key query", () => {
-  assert.match(page, /createApiKeyAction/);
+test("keys: page keeps create flow and authenticated key query", () => {
+  assert.match(page, /<CreateKeyForm/);
   assert.match(page, /getApiKeys\(resolved\.project_id\)/);
-  assert.match(page, /consumeApiKeyFlash/);
   assert.match(page, /<ApiKeyActions/);
-  assert.match(page, /name="project_id"/);
+  assert.match(createForm, /name="project_id"/);
 });
 
 test("keys: header and table use system labels", () => {
@@ -39,13 +42,12 @@ test("keys: counters and unavailable last-used data come from real payload", () 
 });
 
 test("keys: create form preserves required fields", () => {
-  assert.match(page, /action=\{createApiKeyAction\}/);
-  assert.match(page, /name="name"/);
-  assert.match(page, /name="environment"/);
-  assert.match(page, /name="scopes" value="ingest" defaultChecked/);
-  assert.match(page, /name="scopes" value="read" defaultChecked/);
-  assert.match(page, /name="scopes" value="evaluate"/);
-  assert.doesNotMatch(page.match(/name="scopes" value="evaluate"[^>]*/)?.[0] ?? "", /defaultChecked/);
+  assert.match(createForm, /name="name"/);
+  assert.match(createForm, /name="environment"/);
+  assert.match(createForm, /name="scopes" value="ingest" defaultChecked/);
+  assert.match(createForm, /name="scopes" value="read" defaultChecked/);
+  assert.match(createForm, /name="scopes" value="evaluate"/);
+  assert.doesNotMatch(createForm.match(/name="scopes" value="evaluate"[^>]*/)?.[0] ?? "", /defaultChecked/);
 });
 
 test("keys: revocation and deletion both require explicit confirmation", () => {
@@ -59,14 +61,11 @@ test("keys: revocation and deletion both require explicit confirmation", () => {
   assert.match(actions, /Cancelar/);
 });
 
-test("keys: status, success and one-time secret states are visible", () => {
-  assert.match(page, /qp\.created/);
+test("keys: status and success states are visible", () => {
   assert.match(page, /qp\.revoked/);
   assert.match(page, /qp\.deleted/);
   assert.match(page, /Chave revogada/);
   assert.match(page, /Chave excluída/);
-  assert.match(page, /Chave criada\. Copie agora/);
-  assert.match(page, /Este segredo não será mostrado de novo/);
   assert.match(page, /CopyTextButton/);
   assert.match(page, /badge--ok/);
   assert.match(page, /Revogada/);

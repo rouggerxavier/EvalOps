@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CheckCircle2, CircleMinus, TriangleAlert } from "lucide-react";
 
 import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
+import { ActionForm } from "@/components/ui/ActionForm";
 import { createExportAction } from "@/lib/actions";
 import {
   getExport,
@@ -162,7 +163,7 @@ export default async function ExportsPage({ params, searchParams }: Props) {
 
       {canWrite ? <section className="card">
         <div className="card__header"><h2 className="card__title">Criar export</h2></div>
-        <form action={createExportAction} className="ops-form ops-form__grid">
+        <ActionForm action={createExportAction} className="ops-form ops-form__grid">
           <input type="hidden" name="org" value={org} />
           <input type="hidden" name="project" value={project} />
           <input type="hidden" name="project_id" value={resolvedProject.project_id} />
@@ -190,7 +191,7 @@ export default async function ExportsPage({ params, searchParams }: Props) {
             <input name="name_contains" placeholder="checkout" />
           </label>
           <button type="submit" className="btn btn--primary">Criar export</button>
-        </form>
+        </ActionForm>
       </section> : null}
 
       <section className="card">
@@ -237,7 +238,7 @@ export default async function ExportsPage({ params, searchParams }: Props) {
                       {canDownload ? (
                         <Link className="btn btn--sm" href={getExportDownloadPath(row.job.id, returnPath)} download>Baixar</Link>
                       ) : canRetry ? (
-                        canWrite ? <form action={createExportAction}>
+                        canWrite ? <ActionForm action={createExportAction}>
                           <input type="hidden" name="org" value={org} />
                           <input type="hidden" name="project" value={project} />
                           <input type="hidden" name="project_id" value={resolvedProject.project_id} />
@@ -246,7 +247,7 @@ export default async function ExportsPage({ params, searchParams }: Props) {
                           <input type="hidden" name="status" value={typeof row.job.filters.status === "string" ? row.job.filters.status : ""} />
                           <input type="hidden" name="name_contains" value={typeof row.job.filters.name_contains === "string" ? row.job.filters.name_contains : ""} />
                           <button type="submit" className="btn btn--sm">Refazer</button>
-                        </form> : null
+                        </ActionForm> : null
                       ) : (
                         <button type="button" className="btn btn--sm" disabled>{statusLabel(status)}</button>
                       )}

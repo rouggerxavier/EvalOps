@@ -23,7 +23,7 @@ function actions(overrides = {}) {
     "next/headers": {}, "next/cache": { revalidatePath: (path) => revalidated.push(path) },
     "next/navigation": { redirect: (path) => { const error = new Error(path); error.redirect = true; throw error; } },
     "next/dist/client/components/redirect-error": { isRedirectError: (error) => error.redirect === true },
-    "@/lib/flash": {}, "@/lib/api": api,
+    "@/lib/api": api,
   }), saved, retries, revalidated };
 }
 const redirected = (error) => error.redirect === true;

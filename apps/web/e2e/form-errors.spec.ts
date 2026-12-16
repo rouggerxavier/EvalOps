@@ -23,6 +23,8 @@ async function openWorkspace(context: BrowserContext, baseURL: string | undefine
 /** Next.js also renders a route announcer with role="alert", so look inside the form. */
 const failure = (page: Page) => page.locator("form [role=alert]");
 
+const rubricYaml = (slug: string, max: number) => `slug: ${slug}\nname: Tamanho\ndescription: Limita o tamanho\nthreshold: 0.75\nevaluators:\n  - id: tamanho\n    type: length_bounds\n    config:\n      target: trace.output.text\n      unit: words\n      min: 1\n      max: ${max}\n`;
+
 const jsonFile = (data: unknown) => ({ name: "data.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) });
 
 test("a failed investigation save keeps the text, and the corrected save works", async ({ page, context, baseURL }) => {
@@ -193,6 +195,120 @@ test("a failed classification import keeps the text and the selections", async (
   await expect(model).not.toHaveValue("");
 });
 
+test("an import that stopped halfway accepts corrected items under another name", async ({ page, context, baseURL }) => {
+  const { base, stamp } = await openWorkspace(context, baseURL);
+  const slug = page.getByLabel("Dataset (slug)");
+  const data = page.getByLabel("Dados de classificação JSON");
+  const submit = page.getByRole("button", { name: "Importar classificação e avaliar" });
+  const content = (item: string) => JSON.stringify({
+    items: [{ sample_id: item, input: {}, expected_output: { label: "yes" } }],
+    rows: [{ sample_id: "s1", prediction: { label: "yes", class_order: ["no", "yes"], probabilities: [0.1, 0.9] } }],
+  });
+  await page.goto(`${base}/evaluations/tasks/classification`);
+  await formReady(slug);
+  await slug.fill(`halfway-${stamp}`);
+  await page.getByLabel("Modelo", { exact: true }).fill("classifier");
+  await page.getByLabel("Versão declarada").fill("v1");
+  // The dataset is saved, then the prediction for a sample it does not have is refused.
+  await data.fill(content("outro"));
+  await submit.click();
+  await expect(failure(page)).toBeVisible();
+  await data.fill(content("s1"));
+  await submit.click();
+  await expect(failure(page)).toHaveText("Já existe um dataset com este nome. Escolha outro.");
+  await slug.fill(`halfway-2-${stamp}`);
+  await submit.click();
+  await expect(page).toHaveURL(/\/evaluations\/tasks\/evaluation_/);
+});
+
+test("refused datasets, experiments, keys and projects keep what was typed", async ({ page, context, baseURL }) => {
+  test.setTimeout(240_000);
+  const { base, stamp } = await openWorkspace(context, baseURL);
+
+  await page.goto(`${base}/datasets`);
+  const dataset = page.getByLabel("Nome", { exact: true });
+  const saveDataset = page.getByRole("button", { name: "Criar dataset" });
+  await hydrated(dataset);
+  for (const slug of ["perguntas", "perguntas-2"]) {
+    if (!(await dataset.isVisible())) await page.getByText("Novo dataset", { exact: true }).click();
+    await dataset.fill("perguntas");
+    if (slug !== "perguntas") {
+      await saveDataset.click();
+      await expect(failure(page)).toHaveText("Já existe um dataset com este nome. Escolha outro.");
+      await expect(dataset).toHaveValue("perguntas");
+      await dataset.fill(slug);
+    }
+    await saveDataset.click();
+    await expect(page.getByRole("link", { name: slug, exact: true })).toBeVisible();
+    await expect(dataset).toHaveValue("");
+    await expect(failure(page)).toHaveCount(0);
+  }
+
+  await page.goto(`${base}/rubrics`);
+  const yaml = page.getByRole("textbox", { name: "YAML da rubrica", exact: true });
+  await hydrated(yaml);
+  await yaml.fill(rubricYaml("tamanho", 100));
+  await page.getByRole("button", { name: "Criar rubrica", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "tamanho", exact: true })).toBeVisible();
+  await page.goto(`${base}/experiments`);
+  const experiment = page.getByLabel("Nome", { exact: true });
+  const variants = page.getByLabel("Variantes JSON");
+  await hydrated(experiment);
+  await page.getByText("Novo experimento", { exact: true }).click();
+  await experiment.fill("comparação longa");
+  await variants.fill('[{"name": ');
+  await page.getByRole("button", { name: "Criar experimento" }).click();
+  await expect(failure(page)).toBeVisible();
+  await expect(experiment).toHaveValue("comparação longa");
+  await expect(variants).toHaveValue('[{"name": ');
+  await variants.fill('[{"name": "control", "model": "openai/gpt-4o-mini"}]');
+  await page.getByRole("button", { name: "Criar experimento" }).click();
+  await expect(page.getByText("comparação longa", { exact: true })).toBeVisible();
+  await expect(failure(page)).toHaveCount(0);
+
+  await page.goto(`${base}/keys`);
+  const keyForm = page.locator("form", { hasText: "Criar chave" }); // the top bar has an "Ambiente" of its own
+  const key = keyForm.getByLabel("Nome");
+  const environment = keyForm.getByLabel("Ambiente");
+  await hydrated(key);
+  await environment.selectOption("dev");
+  await key.fill("k".repeat(300));
+  await page.getByRole("button", { name: "Criar chave" }).click();
+  await expect(failure(page)).toBeVisible();
+  await expect(key).toHaveValue("k".repeat(300));
+  await expect(environment).toHaveValue("dev");
+  await key.fill("ingestão");
+  await page.getByRole("button", { name: "Criar chave" }).click();
+  const secret = page.locator(".ops-key-flash code");
+  await expect(secret).toHaveText(/^evk_/);
+  const [value] = await secret.allTextContents();
+  await expect(page.getByRole("cell", { name: "ingestão", exact: true })).toBeVisible();
+  await expect(key).toHaveValue("");
+  // A failed second key must not take the first secret away.
+  await key.fill("k".repeat(300));
+  await page.getByRole("button", { name: "Criar chave" }).click();
+  await expect(failure(page)).toBeVisible();
+  await expect(secret).toHaveText(value);
+  const ingest = (secretValue: string) => context.request.post(`${API}/traces`, { headers: { "X-EvalOps-Key": secretValue }, data: { traces: [] } });
+  expect((await ingest(value)).status()).not.toBe(401);
+  expect((await ingest(`${value}x`)).status()).toBe(401);
+  await page.reload();
+  await expect(page.getByRole("cell", { name: "ingestão", exact: true })).toBeVisible();
+  await expect(secret).toHaveCount(0);
+
+  await page.goto(`${base}/settings`);
+  const project = page.locator("form", { hasText: "Criar projeto" });
+  await hydrated(project.getByLabel("Nome"));
+  await project.getByLabel("Nome").fill("Segundo projeto");
+  await project.getByLabel("Identificador").fill(base.split("/p/")[1]);
+  await project.getByRole("button", { name: "Criar projeto" }).click();
+  await expect(failure(page)).toHaveText("Este slug já está em uso nesta organização. Escolha outro.");
+  await expect(project.getByLabel("Nome")).toHaveValue("Segundo projeto");
+  await project.getByLabel("Identificador").fill(`segundo-${stamp}`);
+  await project.getByRole("button", { name: "Criar projeto" }).click();
+  await expect(page).toHaveURL(new RegExp(`/p/segundo-${stamp}/settings`));
+});
+
 test("failed runner forms keep the text, and a registered runner leaves an empty form", async ({ page, context, baseURL }) => {
   const { base } = await openWorkspace(context, baseURL);
   await page.goto(`${base}/evaluations/runners`);
@@ -270,7 +386,6 @@ test("a failed prompt save keeps the text, and a saved prompt clears the error",
 
 test("a failed rubric save keeps the YAML, on the rubrics page and in the evaluations dialogs", async ({ page, context, baseURL }) => {
   const { base } = await openWorkspace(context, baseURL);
-  const yaml = (slug: string, max: number) => `slug: ${slug}\nname: Tamanho\ndescription: Limita o tamanho\nthreshold: 0.75\nevaluators:\n  - id: tamanho\n    type: length_bounds\n    config:\n      target: trace.output.text\n      unit: words\n      min: 1\n      max: ${max}\n`;
   const broken = "slug: [sem fechar";
   /** Saves broken YAML, checks that it stays, then saves the fixed one. */
   async function failThenSave(label: string, button: string, fixed: string) {
@@ -286,14 +401,14 @@ test("a failed rubric save keeps the YAML, on the rubrics page and in the evalua
     await expect(failure(page)).toHaveCount(0);
   }
   await page.goto(`${base}/rubrics`);
-  await failThenSave("YAML da rubrica", "Criar rubrica", yaml("tamanho", 100));
+  await failThenSave("YAML da rubrica", "Criar rubrica", rubricYaml("tamanho", 100));
   await expect(page.getByRole("heading", { name: "tamanho", exact: true })).toBeVisible();
   await page.getByText("Salvar nova versão", { exact: true }).click();
-  await failThenSave("YAML", "Criar versão", yaml("tamanho", 200));
+  await failThenSave("YAML", "Criar versão", rubricYaml("tamanho", 200));
   await expect(page.getByText(/^v2/).first()).toBeVisible();
 
   await page.goto(`${base}/evaluations?modal=create`);
-  await failThenSave("YAML da rubrica", "Criar rubrica", yaml("outra", 100));
+  await failThenSave("YAML da rubrica", "Criar rubrica", rubricYaml("outra", 100));
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // The kept YAML belongs to the first rubric: it must not follow the person to the other one.
