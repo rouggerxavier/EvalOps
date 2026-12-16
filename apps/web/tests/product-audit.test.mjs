@@ -7,11 +7,11 @@ import { loadTs } from "./helpers/load-ts.mjs";
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const PROJECT = "app/o/[org]/p/[project]";
 
-function sources(dir) {
+function sources(dir, extension = /\.tsx?$/) {
   return readdirSync(new URL(`../${dir}`, import.meta.url)).flatMap((name) => {
     const path = join(dir, name);
-    if (statSync(new URL(`../${path}`, import.meta.url)).isDirectory()) return sources(path);
-    return /\.tsx?$/.test(name) ? [path] : [];
+    if (statSync(new URL(`../${path}`, import.meta.url)).isDirectory()) return sources(path, extension);
+    return extension.test(name) ? [path] : [];
   });
 }
 
@@ -21,6 +21,13 @@ test("no page tells people to install the third-party evalops package", () => {
     const lines = read(path).split("\n").filter((line) => !line.includes("não instale"));
     assert.doesNotMatch(lines.join("\n"), /pip install evalops/, path);
     assert.doesNotMatch(read(path), /evk_live_/, path);
+  }
+});
+
+test("styles leave the backdrop-filter prefix to the bundler", () => {
+  // Turbopack drops the standard property when the prefixed one follows it, and Chromium then shows no blur.
+  for (const path of [...sources("app", /\.css$/), ...sources("components", /\.css$/)]) {
+    assert.doesNotMatch(read(path), /-webkit-backdrop-filter/, path);
   }
 });
 

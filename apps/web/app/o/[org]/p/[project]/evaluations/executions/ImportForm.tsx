@@ -1,13 +1,13 @@
 "use client";
-import { useEffect, useState } from "react";
-import { useFormState, useFormStatus } from "react-dom";
+import { useActionState, useEffect, useState } from "react";
+import { useFormStatus } from "react-dom";
 import { importExecution } from "./actions";
 function Submit({ ready }: { ready: boolean }) {
   const { pending } = useFormStatus();
   return <button className="btn btn--primary" disabled={!ready || pending}>{pending ? "Importando…" : "Importar evidência de harness"}</button>;
 }
 export function ImportForm({ org, project }: { org: string; project: string }) {
-  const [state, action] = useFormState(importExecution, {});
+  const [state, action] = useActionState(importExecution, {});
   const [operation, setOperation] = useState("");
   const [capture, setCapture] = useState("");
   const [error, setError] = useState("");

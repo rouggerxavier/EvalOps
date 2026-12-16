@@ -50,9 +50,9 @@ test("batch form explains verdict skips and errored or partial retries beside th
   const batch = html.slice(html.indexOf("Avaliar em lote"));
   assert.match(batch, /Avaliações concluídas com veredito nesta rubrica e versão são ignoradas/);
   assert.match(batch, /Avaliações com erro ou parciais sem veredito podem voltar à fila e gerar novo custo/);
-  assert.match(batch, /<form action="\/batch"/);
+  assert.match(batch, /<form[^>]* action="\/batch"/);
   assert.match(batch, /name="rubric_version"[^>]*><option value="2" selected=""/);
   assert.match(batch, /name="environment"[^>]*>.*<option value="dev" selected=""/);
-  assert.match(batch, /name="limit" min="1" max="500" required="" value="100"/);
+  assert.match(batch, /<input(?=[^>]*name="limit")(?=[^>]*min="1")(?=[^>]*max="500")(?=[^>]*required="")[^>]*value="100"/);
   assert.match(batch, /type="submit"[^>]*>Enfileirar avaliações<\/button>/);
 });

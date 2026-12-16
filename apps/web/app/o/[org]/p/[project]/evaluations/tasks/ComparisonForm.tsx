@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
-import { useFormState, useFormStatus } from "react-dom";
+import { useActionState, useEffect, useState } from "react";
+import { useFormStatus } from "react-dom";
 import type { TaskEvaluation } from "@/lib/task-types";
 import { compareRegression } from "./actions";
 
@@ -9,7 +9,7 @@ function Submit() {
   return <button className="btn btn--primary" disabled={pending}>{pending ? "Comparando…" : "Comparar avaliações"}</button>;
 }
 export function ComparisonForm({ org, project, evaluations }: { org: string; project: string; evaluations: TaskEvaluation[] }) {
-  const [state, action] = useFormState(compareRegression, {});
+  const [state, action] = useActionState(compareRegression, {});
   const [operation, setOperation] = useState("");
   useEffect(() => setOperation(crypto.randomUUID()), []);
   return <form action={action} className="form-stack">
