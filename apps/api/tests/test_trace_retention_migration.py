@@ -86,7 +86,7 @@ def test_trace_retention_migration_roundtrip(monkeypatch, tmp_path, dialect):
 
         command.downgrade(cfg, "0023_attempt_delete_guard")
         assert stored() == expected
-        assert indexes(engine) == {"traces": set(), "spans": set()}
+        assert indexes(engine) == {table: set() for table in INDEXES}
         command.upgrade(cfg, "head")
         assert stored() == expected
         if schema:
