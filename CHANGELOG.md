@@ -31,8 +31,8 @@
   counting the known cost of evaluations and experiments that were deleted.
 - Archived projects refuse writes that were already authorized, replays, and
   their runners. Reading their traces with a personal session returns 404.
-- Audit entries about evaluations, flags, reruns, sampling retries and feedback
-  carry the `project_id`. A bulk flag writes one entry per project.
+- Audit entries about evaluations, flags, reruns, sampling retries, feedback and
+  new prompt or rubric versions carry the `project_id`. A bulk flag writes one entry per project.
 - The project and organization deletion previews return
   `execution_available: true`, `pending` and `kept_counts`, and no longer report
   `execution_contract_not_approved` or
@@ -47,8 +47,10 @@
 - Migration `0024_trace_retention` adds two columns and four indexes built
   concurrently. Upgrade every API and worker instance before enabling retention.
 - Migration `0025_project_org_deletion` adds `organizations.archived_at`, the
-  `deletion_jobs` table and one index built concurrently. Upgrade every API and
+  `deletion_jobs` table and three indexes built concurrently, and writes the
+  `project_id` in older audit entries about traces. Upgrade every API and
   worker instance before accepting the first deletion.
+- A relative `EVALOPS_EXPORTS_DIR` is now stored as an absolute path.
 
 ## 0.1.0
 

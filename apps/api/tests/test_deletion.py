@@ -9,6 +9,7 @@ from fastapi import HTTPException
 from sqlalchemy import event, text
 
 from app import models as m
+from app.api import routes_phase5, routes_rubrics
 from app.config import exports_dir
 from app.db import Base
 from app.deps import get_current_user
@@ -16,8 +17,11 @@ from app.domain.services import deletion_service as deletion, eval_service, usag
 from app.domain.tasks.runner_control import authenticate_runner
 from app.maintenance import cleanup
 from app.ownership import load_project
+from app.schemas import PromptVersionCreate, RubricVersionCreate
 from app.workers import deletion_worker, maintenance_worker, replay_worker
+from app.workers.settings import WorkerSettings
 from deletion_helpers import JAN, KEPT, KEYS, MAR, SECRET, accept, fill_everything, request, work
+from test_audit_read_key_and_prompt_refs import RUBRIC
 from retention_helpers import add_trace, headers, pg_env, purged_costs, retention_env, snapshot  # noqa: F401
 
 ORGANIZATION_TABLES = {"organizations", "usage_counters", "organization_execution_accounts", "deletion_jobs", "audit_logs"}
@@ -279,6 +283,16 @@ def test_losing_authority_never_reopens_a_project_archived_before_or_closed_with
     assert work(env) == {whole: "completed"}
 
 
+def test_project_closed_by_both_deletions_reopens_only_when_both_are_cancelled(env):
+    ids = [accept(env), accept(env, org="org")]
+    with env.factory() as db:
+        db.get(m.Membership, ("owner", "org")).role = "member"
+        db.commit()
+        for deletion_id, reopened in zip(ids, (False, True)):
+            assert deletion.run_deletion(db, deletion_id) == "cancelled"
+            assert (db.query(m.Project.archived_at).filter_by(id="p1").scalar() is None) == reopened
+
+
 @pytest.mark.parametrize("options", [{}, {"org": "org"}])
 def test_crash_at_any_commit_resumes_without_losing_or_doubling_cost(env, monkeypatch, options):
     original, left = deletion._commit_batch, {"commits": 0}
@@ -306,6 +320,26 @@ def test_crash_at_any_commit_resumes_without_losing_or_doubling_cost(env, monkey
     assert status == "completed" and crashes > 20
     expected = {"2026-01": "0.746914", "2026-03": "3.01"} if options else {"2026-01": "0.373457", "2026-03": "1.51"}
     assert purged_costs(env) == {period: Decimal(cost) for period, cost in expected.items()}
+
+
+def test_worker_never_queues_a_second_run_behind_a_long_one():
+    (tick,) = [job for job in WorkerSettings.cron_jobs if job.coroutine is deletion_worker.run_deletions_job]
+    assert tick.job_id == "run_deletions" and len(tick.minute) == 60
+
+
+def test_overlapping_calls_never_move_the_same_experiment_cost_twice(env):
+    if env.dialect == "postgres":
+        pytest.skip("row locks make the second call wait; see test_second_worker_steps_aside_and_cost_counts_once")
+    deletion_id, overlapped = accept(env), []
+
+    def overlap(conn, cursor, statement, *_):
+        if statement.startswith("DELETE FROM experiment_runs") and not overlapped:
+            overlapped.append(True)
+            assert work(env) == {deletion_id: "completed"}
+
+    event.listen(env.engine, "before_cursor_execute", overlap)
+    work(env)
+    assert overlapped and purged_costs(env) == {"2026-01": Decimal("0.373457"), "2026-03": Decimal("1.51")}
 
 
 def test_worker_stops_in_time_and_the_next_tick_continues(env, monkeypatch):
@@ -340,6 +374,22 @@ def test_request_that_was_already_authorized_cannot_write_after_the_acceptance(e
         with sessions[name] as db, pytest.raises(HTTPException) as refused:
             write(db, db.info["project"])
             db.commit()
+        assert refused.value.status_code == 404, name
+    assert snapshot(env) == before
+
+
+def test_new_version_authorized_before_the_acceptance_leaves_nothing_behind(env, monkeypatch):
+    """Versions carry no project: only the project in their audit record gives them away."""
+    monkeypatch.setattr(routes_phase5, "_prompt_or_404", lambda prompt_id, actor, db, permission: db.get(m.Prompt, prompt_id))
+    late = {
+        "prompt": lambda db, user: routes_phase5.create_prompt_version("p1-prompt", PromptVersionCreate(template="late"), user, db),
+        "rubric": lambda db, user: routes_rubrics.create_rubric_version(RubricVersionCreate(yaml_source=RUBRIC), db.get(m.Rubric, "r-p1"), user, db),
+    }
+    accept(env)
+    before = snapshot(env)
+    for name, write in late.items():
+        with env.factory() as db, pytest.raises(HTTPException) as refused:
+            write(db, db.get(m.User, "owner"))
         assert refused.value.status_code == 404, name
     assert snapshot(env) == before
 
@@ -400,8 +450,50 @@ def test_unsafe_export_file_blocks_before_its_row_is_lost_and_a_new_request_retr
         assert db.get(m.ExportJob, "p1-export") is not None
     assert work(env) == {}, "every minute would only repeat the same failure"
     link.unlink()
+    with env.factory() as db:  # whoever asked may still read it, but only an owner restarts it
+        db.get(m.Membership, ("owner", "org")).role = "member"
+        db.commit()
+        assert request(env).json()["status"] == "blocked"
+        db.get(m.Membership, ("owner", "org")).role = "owner"
+        db.commit()
     assert accept(env) == deletion_id
     assert work(env) == {deletion_id: "completed"}
+
+
+@pytest.mark.parametrize("stored,status", [
+    (lambda folder: str(folder / "p1-export.jsonl"), "completed"), (lambda folder: "storage/exports/p1-export.jsonl", "completed"),
+    (lambda folder: str(folder.parent / "before" / "p1-export.jsonl"), "blocked"),
+])
+def test_export_written_to_another_folder_keeps_the_only_clue_to_its_file(env, stored, status):
+    with env.factory() as db:
+        db.get(m.ExportJob, "p1-export").file_path = stored(exports_dir())
+        db.commit()
+    deletion_id = accept(env)
+    assert work(env) == {deletion_id: status}
+    assert job(env, deletion_id).reason == ("unsafe_export_file" if status == "blocked" else None)
+    with env.factory() as db:
+        assert (db.get(m.ExportJob, "p1-export") is not None) == (status == "blocked")
+
+
+def test_relative_export_path_that_cannot_be_found_blocks(env):
+    (exports_dir() / "p1-export.jsonl").unlink()
+    with env.factory() as db:
+        db.get(m.ExportJob, "p1-export").file_path = "storage/exports/p1-export.jsonl"
+        db.commit()
+    assert list(work(env).values()) == [] and accept(env)
+    assert list(work(env).values()) == ["blocked"]
+
+
+def test_audit_text_that_postgres_cannot_parse_does_not_stop_the_deletion(env):
+    with env.factory() as db:
+        for project in ("p1", "p2"):
+            db.add(m.AuditLog(id=f"{project}-odd", organization_id="org", action="x", target_type="item", target_id="i",
+                              payload={"project_id": project, "reason": "\x00 \ud83d \\u0000"}))
+        db.commit()
+    deletion_id = accept(env)
+    assert work(env) == {deletion_id: "completed"}
+    with env.factory() as db:
+        assert [row.id for row in db.query(m.AuditLog.id).filter(m.AuditLog.id.like("%-odd"))] == ["p2-odd"]
 
 
 def _span_child(db):

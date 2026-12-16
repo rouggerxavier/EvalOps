@@ -21,8 +21,9 @@ operação na API exige JWT pessoal de owner; chaves de API não são aceitas.
 - Slug diferente responde `422 confirmation_mismatch`.
 - Repetir o pedido devolve o mesmo `deletion_id`, mesmo depois de concluído.
 - O aceite fecha o projeto na mesma transação. Telas, API, chaves, runners e ingestão
-  passam a responder como se ele não existisse. Uma requisição que já tinha passado
-  pela autorização também não grava mais. Uma organização fechada some para todos os membros.
+  passam a responder como se ele não existisse. Uma requisição autorizada um instante
+  antes é recusada ao gravar; o que ela consegue gravar, como um item de dataset, sai
+  com o resto. Uma organização fechada some para todos os membros.
 
 ### Pendências
 
@@ -31,10 +32,10 @@ O pedido responde 409 e não altera nada enquanto houver:
 | `pending[].code` | O que fazer |
 | --- | --- |
 | `executions_in_flight` | Espere ou cancele as execuções em `queued` e `running` |
-| `execution_leases_active` | Espere o runner terminar ou o lease expirar |
-| `execution_reservations_held` | Reserva de orçamento ainda aberta: encerre a execução |
-| `execution_reservations_unknown` | Gasto incerto: concilie a execução antes |
-| `writes_in_flight` | Outra transação grava no projeto agora, como um experimento rodando. O pedido espera 5 s e desiste. Tente de novo |
+| `execution_leases_active` | Espere o runner terminar ou cancele a execução. O lease de um runner morto vence, mas só é encerrado quando alguém cancela ou outro runner pede trabalho |
+| `execution_reservations_held` | Reserva de orçamento ainda aberta: cancele a execução |
+| `execution_reservations_unknown` | Gasto incerto. Só a conciliação manual da execução libera; enquanto ela não existir na sua versão, o projeto e a organização não podem ser excluídos |
+| `writes_in_flight` | Outra transação grava no projeto agora, como um experimento rodando. O pedido espera até 5 s por vez e desiste. Tente de novo; sob ingestão contínua, revogue as chaves ou pause os clientes antes |
 
 Avaliações, amostragem e replays não impedem o pedido. O trace em uso é pulado, e a
 exclusão volta a ele quando o worker terminar. Nenhuma avaliação e nenhum replay novo
@@ -62,12 +63,14 @@ projeto reabre. Depois do início não há cancelamento.
 | `reason` | Causa e ação |
 | --- | --- |
 | `foreign_reference` | Uma linha de outro projeto ou organização aponta para o conteúdo. Nada do outro lado é tocado. Corrija a linha |
-| `unsafe_export_file` | O arquivo do export é um link ou sai da pasta de exports. Confira e remova à mão |
+| `unsafe_export_file` | O arquivo do export é um link ou foi gravado em outra pasta, conforme `export_jobs.file_path`. Remova-o à mão e limpe esse campo da linha |
 | `export_file_not_removed` | O sistema não deixou apagar o arquivo. Corrija a permissão |
 | `authority_lost` | Só em `cancelled` |
 
-Depois de corrigir, peça de novo pela API (o mesmo POST devolve o mesmo job e o
-retoma) ou rode a CLI. Sem worker, ela é o único caminho:
+Depois de corrigir, um owner pede de novo pela API (o mesmo POST devolve o mesmo job e
+o retoma) ou alguém roda a CLI. Sem worker, ela é o único caminho. A API e quem executa a
+exclusão precisam enxergar a mesma pasta de exports, com o mesmo `EVALOPS_EXPORTS_DIR`,
+como nos arquivos Compose: um arquivo em outro disco não é encontrado.
 
 ```bash
 cd apps/api
@@ -114,8 +117,15 @@ perde prefixo e hash e fica revogada. A prévia mostra quantas linhas ficam ante
 
 Fora do alcance: backups, arquivos já baixados, cópias em terceiros (provedores de
 modelo, e-mail, logs) e arquivos de export sem linha no banco, deixados por uma queda
-antiga. Registros antigos de auditoria sobre traces que a retenção já tinha apagado não
-dizem o projeto; ficam até a organização sair. Eles trazem IDs e motivo, não o trace.
+antiga.
+
+Dois casos da auditoria gravada antes desta versão, que some por inteiro só com a organização:
+
+- a 0025 anota o projeto nos registros cujo trace ainda existe. Os de traces que a
+  retenção já tinha apagado não dizem o projeto e ficam. Eles podem trazer texto livre:
+  a nota de uma sinalização e as variáveis de um replay;
+- uma sinalização em lote que misturou projetos pela API tem um só registro, atribuído ao
+  projeto do primeiro trace, e sai ou fica com ele. Agora cada projeto tem o seu.
 
 ## Custo e orçamento
 
@@ -127,8 +137,9 @@ desconhecido continua desconhecido e não vira zero. Os demais contadores não m
 ## Publicação
 
 1. Faça backup e aplique a `0025_project_org_deletion`: uma coluna em `organizations`,
-   a tabela `deletion_jobs` e um índice criado com `CONCURRENTLY`. Valem as mesmas regras
-   de lock e de repetição da [0024](retencao-traces.md#publicação).
+   a tabela `deletion_jobs`, três índices criados com `CONCURRENTLY` e o projeto nos
+   registros antigos de auditoria. Valem as mesmas regras de lock e de repetição da
+   [0024](retencao-traces.md#publicação).
 2. Atualize a API e os workers, depois a web. Atualize **todas** as instâncias antes de
    aceitar a primeira exclusão. Uma versão antiga não conhece organização fechada e
    ainda grava em projeto fechado.

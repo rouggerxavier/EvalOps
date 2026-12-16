@@ -322,6 +322,8 @@ class EvaluationRun(Base):
 
 class EvaluationScore(Base):
     __tablename__ = "evaluation_scores"
+    # Without it, deleting each evaluator scans every tenant's scores.
+    __table_args__ = (Index("ix_evaluation_scores_evaluator_row_id", "evaluator_row_id"),)
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     run_id: Mapped[str] = mapped_column(ForeignKey("evaluation_runs.id", ondelete="CASCADE"), index=True)
@@ -634,6 +636,7 @@ class EvaluationSamplingJob(Base):
     __table_args__ = (
         ForeignKeyConstraint(["rubric_id", "rubric_version"], ["rubric_versions.rubric_id", "rubric_versions.version"], ondelete="RESTRICT"),
         Index("ix_sampling_jobs_dispatch", "status", "next_attempt_at"),
+        Index("ix_sampling_jobs_rubric_version", "rubric_id", "rubric_version"),
     )
 
     trace_id: Mapped[str] = mapped_column(ForeignKey("traces.id", ondelete="CASCADE"), primary_key=True)

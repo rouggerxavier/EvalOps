@@ -14,11 +14,14 @@ from test_trace_retention_migration import API_ROOT, finish, migration_state, pg
 
 BEFORE, AFTER = "0024_trace_retention", "0025_project_org_deletion"
 INDEX = "ix_predictions_snapshot_sample"
+INDEXES = {("predictions", INDEX), ("evaluation_scores", "ix_evaluation_scores_evaluator_row_id"), ("evaluation_sampling_jobs", "ix_sampling_jobs_rubric_version")}
 NOW = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 
 def has_index(engine):
-    return INDEX in {index["name"] for index in inspect(engine).get_indexes("predictions")}
+    present = {(table, name) for table, name in INDEXES if name in {index["name"] for index in inspect(engine).get_indexes(table)}}
+    assert present in (set(), INDEXES)
+    return bool(present)
 
 
 @pytest.mark.parametrize("dialect", ["sqlite", "postgresql"])
@@ -43,9 +46,20 @@ def test_deletion_migration_roundtrip(monkeypatch, tmp_path, dialect):
             "projects": {"id": "p", "organization_id": "org", "name": "P", "slug": "p", "default_environment": "dev",
                          "created_at": NOW, "archived_at": NOW, "trace_retention_days": 30},
         }
+        trace = {"id": "t", "project_id": "p", "organization_id": "org", "name": "t", "environment": "dev", "status": "ok", "started_at": NOW,
+                 "ended_at": NOW, "duration_ms": 1, "total_tokens_in": 0, "total_tokens_out": 0, "total_cost_usd": 0, "tags": {}, "metadata": {},
+                 "redacted": False, "created_at": NOW}
+        audit = {  # target and payload before, and whether the upgrade may add the project
+            "old": ("t", {"note": "x", "odd": "\x00 \ud83d"}, True), "empty": ("t", {}, True), "known": ("t", {"project_id": "other"}, False),
+            "gone": ("purged", {"note": "x"}, False), "list": ("t", ["x"], False),
+        }
         with engine.begin() as conn:
             for table, values in rows.items():
                 conn.execute(metadata.tables[table].insert().values(**values))
+            conn.execute(metadata.tables["traces"].insert().values(**trace))
+            for audit_id, (target, payload, _) in audit.items():
+                conn.execute(metadata.tables["audit_logs"].insert().values(
+                    id=audit_id, organization_id="org", action="trace.flagged", target_type="trace", target_id=target, payload=payload, created_at=NOW))
             if schema:  # what an interrupted CREATE INDEX CONCURRENTLY leaves behind
                 conn.execute(text(f"CREATE INDEX {INDEX} ON predictions (sample_id)"))
                 conn.execute(text(f"UPDATE pg_index SET indisvalid = false WHERE indexrelid = '{INDEX}'::regclass"))
@@ -57,7 +71,10 @@ def test_deletion_migration_roundtrip(monkeypatch, tmp_path, dialect):
         expected = stored()
         command.upgrade(cfg, AFTER)
         assert stored() == expected and has_index(engine)
+        logs = metadata.tables["audit_logs"]
         with engine.connect() as conn:
+            assert {row.id: row.payload for row in conn.execute(select(logs.c.id, logs.c.payload))} == {
+                audit_id: {"project_id": "p", **payload} if added else payload for audit_id, (_, payload, added) in audit.items()}
             assert conn.execute(text("SELECT archived_at FROM organizations")).scalar() is None, "no organization is closed by the upgrade"
             assert conn.execute(text("SELECT count(*) FROM deletion_jobs")).scalar() == 0
             if schema:
@@ -124,5 +141,7 @@ def test_migration_can_be_written_as_sql(monkeypatch):
     cfg = Config(output_buffer=sql)
     cfg.set_main_option("script_location", str(API_ROOT / "alembic"))
     command.upgrade(cfg, f"{BEFORE}:{AFTER}", sql=True)
-    assert f"CREATE INDEX CONCURRENTLY IF NOT EXISTS {INDEX} " in sql.getvalue()
+    for _, name in INDEXES:
+        assert f"CREATE INDEX CONCURRENTLY IF NOT EXISTS {name} " in sql.getvalue()
+    assert "%%" not in sql.getvalue() and "UPDATE audit_logs" in sql.getvalue()
     assert sql.getvalue().index("lock_timeout") < sql.getvalue().index("ALTER TABLE organizations")

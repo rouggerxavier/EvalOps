@@ -1,4 +1,4 @@
-"""Project and organization deletion: closed organizations, durable jobs and one purge index.
+"""Project and organization deletion: closed organizations, durable jobs, purge indexes and the project of old audit rows.
 
 Revision ID: 0025_project_org_deletion
 Revises: 0024_trace_retention
@@ -11,22 +11,45 @@ down_revision = "0024_trace_retention"
 branch_labels = None
 depends_on = None
 
-INDEX = "ix_predictions_snapshot_sample"
+# Columns of foreign keys checked for each deleted parent: without them every check scans all tenants.
+INDEXES = {
+    "ix_predictions_snapshot_sample": ("predictions", ["snapshot_id", "sample_id"]),
+    "ix_evaluation_scores_evaluator_row_id": ("evaluation_scores", ["evaluator_row_id"]),
+    "ix_sampling_jobs_rubric_version": ("evaluation_sampling_jobs", ["rubric_id", "rubric_version"]),
+}
+# Older audit rows about a trace name only the trace. Once retention deletes it, nobody could tell whose they are.
+PROJECT_OF_TRACE_AUDIT = {
+    # As text: PostgreSQL refuses to parse a stored JSON with an escaped NUL, and one such row would stop the upgrade.
+    "postgresql": """
+        UPDATE audit_logs SET payload = ('{"project_id": "' || traces.project_id || '"'
+            || CASE payload::text WHEN '{}' THEN '}' ELSE ', ' || substr(payload::text, 2) END)::json
+        FROM traces WHERE traces.id = audit_logs.target_id AND traces.organization_id = audit_logs.organization_id
+        AND left(payload::text, 1) = '{' AND strpos(payload::text, '"project_id"') = 0""",
+    "sqlite": """
+        UPDATE audit_logs SET payload = json_set(payload, '$.project_id', (SELECT project_id FROM traces WHERE id = audit_logs.target_id))
+        WHERE json_extract(payload, '$.project_id') IS NULL AND EXISTS (
+            SELECT 1 FROM traces WHERE traces.id = audit_logs.target_id AND traces.organization_id = audit_logs.organization_id)""",
+}
 
 
 def upgrade() -> None:
-    if op.get_bind().dialect.name == "postgresql":
-        # Same rules as 0024: the index never blocks writes and survives a retry after an interrupted build.
+    dialect = op.get_bind().dialect.name
+    if dialect == "postgresql":
+        # Same rules as 0024: the indexes never block writes and survive a retry after an interrupted build.
         with op.get_context().autocommit_block():
-            if not op.get_context().as_sql and op.get_bind().execute(
-                sa.text("SELECT NOT indisvalid FROM pg_index WHERE indexrelid = to_regclass(:name)"), {"name": INDEX}
-            ).scalar():
-                op.execute(f"DROP INDEX CONCURRENTLY {INDEX}")
-            op.create_index(INDEX, "predictions", ["snapshot_id", "sample_id"], postgresql_concurrently=True, if_not_exists=True)
+            for name, (table, columns) in INDEXES.items():
+                if not op.get_context().as_sql and op.get_bind().execute(
+                    sa.text("SELECT NOT indisvalid FROM pg_index WHERE indexrelid = to_regclass(:name)"), {"name": name}
+                ).scalar():
+                    op.execute(f"DROP INDEX CONCURRENTLY {name}")
+                op.create_index(name, table, columns, postgresql_concurrently=True, if_not_exists=True)
+    else:
+        for name, (table, columns) in INDEXES.items():
+            op.create_index(name, table, columns)
+    op.execute(PROJECT_OF_TRACE_AUDIT[dialect])  # before the locks below, because it reads the whole audit
+    if dialect == "postgresql":
         # Fail instead of queueing in front of live traffic. Just run it again.
         op.execute("SET LOCAL lock_timeout = '500ms'")
-    else:
-        op.create_index(INDEX, "predictions", ["snapshot_id", "sample_id"])
     op.add_column("organizations", sa.Column("archived_at", sa.DateTime(timezone=True), nullable=True))
     op.create_table(
         "deletion_jobs",
@@ -57,4 +80,5 @@ def downgrade() -> None:
         raise RuntimeError("deletion_downgrade_would_reopen_deleted_targets")
     op.drop_table("deletion_jobs")
     op.drop_column("organizations", "archived_at")
-    op.drop_index(INDEX, table_name="predictions")
+    for name, (table, _) in INDEXES.items():
+        op.drop_index(name, table_name=table)

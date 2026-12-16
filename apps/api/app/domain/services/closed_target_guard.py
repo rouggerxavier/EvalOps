@@ -47,16 +47,20 @@ def refuse_writes_to_closed_targets(session: Session, _flush_context, _instances
         for row in session.new:
             if isinstance(row, (m.Notification, m.UsageCounter)):
                 continue
-            projects.add(getattr(row, "project_id", None))
-            organizations.add(getattr(row, "organization_id", None))
-            if isinstance(row, m.AuditLog):
-                projects.add((row.payload or {}).get("project_id"))
-                projects.add(row.target_id if row.target_type == "project" else None)
+            row_projects = {getattr(row, "project_id", None)}
+            if isinstance(row, m.AuditLog) and row.target_type != "orgbudget":  # that one belongs to the organization
+                row_projects |= {(row.payload or {}).get("project_id"), row.target_id if row.target_type == "project" else None}
+            row_projects.discard(None)
+            projects |= row_projects
+            if not row_projects:
+                # A closed organization has only closed projects. Locking it for every trace would refuse membership
+                # changes (FOR UPDATE NOWAIT) while anything is being ingested.
+                organizations.add(getattr(row, "organization_id", None))
         projects |= {row.id for row in session.dirty if isinstance(row, m.Project) and session.is_modified(row)}
     projects.discard(None)
     organizations.discard(None)
     with session.no_autoflush:
-        # Project before organization, the order of every audited write.
+        # Project before organization, like the acceptance.
         closed = _closed(session, m.Project, projects | {row.project_id for row in notifications})
         closed_organizations = _closed(session, m.Organization, organizations)
     if closed & projects or closed_organizations:

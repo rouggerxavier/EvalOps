@@ -2,10 +2,11 @@
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from threading import Barrier, Event
+from time import monotonic
 
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import event
+from sqlalchemy import event, text
 
 from app import models as m
 from app.api import routes_phase5
@@ -173,6 +174,80 @@ def test_project_and_organization_deletions_at_once_do_not_double_cost(env, monk
         project, organization = [future.result(60) for future in [pool.submit(run, deletion_id) for deletion_id in ids]]
     assert organization == "completed" and project in ("completed", "cancelled")  # its job may go with the organization
     assert purged_costs(env) == {"2026-01": Decimal("0.746914"), "2026-03": Decimal("3.11")}
+
+
+def test_cancelling_a_project_deletion_never_reopens_it_inside_an_organization_that_is_closing(env, monkeypatch):
+    with env.factory() as db:
+        db.add(m.Membership(user_id="outsider", organization_id="org", role="owner"))
+        db.commit()
+    deletion_id = accept(env)
+    with env.factory() as db:
+        db.get(m.Membership, ("owner", "org")).role = "member"
+        db.commit()
+    entered, release = Event(), Event()
+    original = deletion.record_audit
+
+    def pause(db, action, **kwargs):
+        original(db, action, **kwargs)
+        if action == "project.deletion_cancelled":  # reopened, not committed
+            entered.set()
+            assert release.wait(WAIT)
+
+    monkeypatch.setattr(deletion, "record_audit", pause)
+    with ThreadPoolExecutor() as pool:
+        cancelling = pool.submit(work, env)
+        try:
+            assert entered.wait(WAIT)
+            closing = pool.submit(request, env, org="org", user="outsider")
+            wait_until_blocked(env, closing)
+        finally:
+            release.set()
+        assert cancelling.result(WAIT)[deletion_id] == "cancelled"
+        assert closing.result(WAIT).status_code == 202
+    with env.factory() as db:
+        assert db.query(m.Project).filter(m.Project.organization_id == "org", m.Project.archived_at.is_(None)).count() == 0
+
+
+def test_ingestion_in_progress_does_not_refuse_a_membership_change(env):
+    with env.factory() as writer:
+        writer.add(m.Trace(id="p1-open", project_id="p1", organization_id="org", name="t", environment="prod", status="ok",
+                           started_at=MAR, ended_at=MAR, duration_ms=0))
+        writer.flush()
+        changed = env.client.patch("/v1/organizations/org/members/member", headers=headers(), json={"role": "viewer"})
+        assert changed.status_code == 200, changed.text
+
+
+def test_budget_change_locks_only_the_organization(env):
+    """Its audit names the project it was made from. Locking that too would invert the order of the acceptance."""
+    with env.factory() as holder, env.factory() as db:
+        holder.query(m.Project).filter_by(id="p1").with_for_update().one()
+        db.execute(text("SET LOCAL lock_timeout = '500ms'"))
+        db.add(m.AuditLog(id="budget", organization_id="org", action="execution.organization_budget.updated", target_type="orgbudget",
+                          target_id="x", payload={"project_id": "p1"}))
+        db.commit()
+
+
+def test_steady_ingestion_cannot_hold_the_acceptance_forever(env, monkeypatch):
+    """New writers do not queue behind a waiting FOR UPDATE, and each one restarts lock_timeout."""
+    monkeypatch.setattr(deletion, "LOCK_WAIT_SECONDS", 1)
+    stop = Event()
+
+    def writer(turn):
+        while not stop.is_set():
+            with env.factory() as db:
+                db.execute(text("SELECT 1 FROM projects WHERE id = 'p1' FOR KEY SHARE"))
+                turn.wait(0.4)
+
+    with ThreadPoolExecutor() as pool:
+        for _ in range(3):
+            pool.submit(writer, Event())
+        try:
+            started = monotonic()
+            refused = pool.submit(request, env).result(WAIT)
+            assert monotonic() - started < 5
+        finally:
+            stop.set()
+    assert refused.status_code == 202 or refused.json() == WRITES_IN_FLIGHT
 
 
 def test_simultaneous_requests_create_one_job(env):

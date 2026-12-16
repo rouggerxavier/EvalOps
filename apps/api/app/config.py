@@ -41,7 +41,7 @@ def exports_dir() -> Path:
     """
     raw = os.environ.get("EVALOPS_EXPORTS_DIR", "")
     if raw and raw.strip():
-        p = Path(raw.strip())
+        p = Path(raw.strip()).absolute()
     else:
         # apps/api/app/config.py → parent = apps/api/app → parent = apps/api
         p = Path(__file__).parent.parent / "storage" / "exports"

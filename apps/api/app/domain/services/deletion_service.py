@@ -17,9 +17,10 @@ from collections.abc import Callable
 from contextlib import contextmanager
 from datetime import timedelta, timezone
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 
 from fastapi import HTTPException
-from sqlalchemy import and_, delete, exists, func, inspect, or_, select, text, tuple_, update
+from sqlalchemy import JSON, Text, and_, cast, delete, exists, func, inspect, or_, select, text, tuple_, update
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session, aliased
 
@@ -51,9 +52,9 @@ class _Blocked(Exception):
     """Needs an operator; the argument is the stable reason code."""
 
 
-def _limit_lock_wait(db: Session) -> None:
+def _limit_lock_wait(db: Session, setting: str = "lock_timeout") -> None:
     if db.get_bind().dialect.name == "postgresql":
-        db.execute(text(f"SET LOCAL lock_timeout = '{LOCK_WAIT_SECONDS}s'"))
+        db.execute(text(f"SET LOCAL {setting} = '{LOCK_WAIT_SECONDS}s'"))
 
 
 def _is_lock_error(exc: OperationalError) -> bool:
@@ -140,9 +141,16 @@ def _content(project_id: str) -> list[tuple]:
     ]
 
 
-def _project_audit(project_id: str, organization_id: str):
+def _project_audit(db: Session, project_id: str, organization_id: str):
     """Audit rows about the project. Older rows name only the resource, so this runs while the resources exist."""
-    payload = m.AuditLog.payload
+    document = m.AuditLog.payload
+    if db.get_bind().dialect.name == "postgresql":
+        # PostgreSQL stores an escaped NUL or half an emoji, but then refuses to read any key of that document: one
+        # such reason or justification would stop the deletion. The IDs compared here never hold an escape.
+        document = cast(func.regexp_replace(cast(document, Text), r"\\u[0-9a-fA-F]{4}", r"\\ufffd", "g"), JSON)
+
+    def payload(key):
+        return document[key].as_string()
 
     def about(model, column):
         return exists().where(model.id == column, model.project_id == project_id)
@@ -152,13 +160,13 @@ def _project_audit(project_id: str, organization_id: str):
         m.AuditLog.target_type.is_distinct_from("orgbudget"),  # the organization's budget, only edited from this project
         or_(
             m.AuditLog.target_id == project_id,
-            payload["project_id"].as_string() == project_id,
+            payload("project_id") == project_id,
             about(m.Trace, m.AuditLog.target_id),
             about(m.Rubric, m.AuditLog.target_id),
-            about(m.Trace, payload["trace_id"].as_string()),
-            about(m.Rubric, payload["rubric_id"].as_string()),
-            about(m.Prompt, payload["prompt_id"].as_string()),
-            about(m.Experiment, payload["experiment_id"].as_string()),
+            about(m.Trace, payload("trace_id")),
+            about(m.Rubric, payload("rubric_id")),
+            about(m.Prompt, payload("prompt_id")),
+            about(m.Experiment, payload("experiment_id")),
         ),
     )
 
@@ -185,6 +193,12 @@ def find_job(db: Session, target_id: str) -> m.DeletionJob | None:
         m.DeletionJob.target_id == target_id, m.DeletionJob.status != "cancelled").populate_existing().one_or_none()
 
 
+def _is_owner(db: Session, organization_id: str, user_id: str) -> bool:
+    """Straight from the membership: ``ensure_org_membership`` answers 404 once the organization is closed."""
+    role = db.query(m.Membership.role).filter_by(user_id=user_id, organization_id=organization_id).scalar()
+    return "destructive" in ROLE_PERMISSIONS.get(role, ())
+
+
 def can_see(db: Session, job: m.DeletionJob, user_id: str) -> bool:
     """Whoever asked, even after losing the organization itself, or a current owner."""
     if job.requested_by == user_id:
@@ -204,7 +218,8 @@ def _refuse(codes: list[tuple[str, int]]) -> HTTPException:
 def _repeat(db: Session, job: m.DeletionJob, user_id: str) -> m.DeletionJob:
     if not can_see(db, job, user_id):
         raise HTTPException(status_code=404, detail="not_found")
-    if job.status == "blocked":  # asking again is how an owner retries after the cause was fixed
+    # Asking again is how an owner retries after the cause was fixed.
+    if job.status == "blocked" and _is_owner(db, job.organization_id, user_id):
         job.status, job.reason, job.updated_at = "running", None, m.utcnow()
         db.commit()
     return job
@@ -226,13 +241,16 @@ def request_deletion(db: Session, scope: str, target_id: str, user_id: str, conf
     own_projects = m.Project.id == target_id if scope == "project" else m.Project.organization_id == organization_id
     db.rollback()
     try:
-        _limit_lock_wait(db)
+        # lock_timeout restarts for each writer that gets in first; under steady ingestion only this one ends the wait.
+        _limit_lock_wait(db, "statement_timeout")
         # FOR UPDATE waits for every open transaction that already wrote to the project, an experiment run included.
         locked = db.scalars(select(m.Project.id).where(own_projects).order_by(m.Project.id).with_for_update()).all()
         if scope == "organization":
             db.scalars(select(m.Organization.id).where(m.Organization.id == organization_id).with_for_update()).all()
             if set(db.scalars(select(m.Project.id).where(own_projects))) != set(locked):
                 raise _refuse([("writes_in_flight", 1)])  # a project was created meanwhile
+        if db.get_bind().dialect.name == "postgresql":
+            db.execute(text("SET LOCAL statement_timeout TO DEFAULT"))
         db.expire_all()
         if (job := find_job(db, target_id)) is not None:
             return _repeat(db, job, user_id)
@@ -255,7 +273,7 @@ def request_deletion(db: Session, scope: str, target_id: str, user_id: str, conf
         return job
     except OperationalError as exc:
         db.rollback()
-        if not _is_lock_error(exc):
+        if not _is_lock_error(exc) and getattr(exc.orig, "sqlstate", None) != "57014":  # the statement_timeout above
             raise
         raise _refuse([("writes_in_flight", 1)]) from None
     except IntegrityError:
@@ -324,7 +342,7 @@ def _advance(db: Session, deletion_id: str, should_stop: Stop) -> str:
     if job is None or job.status in ("completed", "cancelled"):
         db.rollback()
         return job.status if job else "cancelled"
-    if job.status == "requested" and not _still_authorized(db, job):
+    if job.status == "requested" and not _is_owner(db, job.organization_id, job.requested_by):
         return _cancel(db, job)
     job.status, job.reason, job.updated_at = "running", None, m.utcnow()
     db.commit()
@@ -340,20 +358,17 @@ def _advance(db: Session, deletion_id: str, should_stop: Stop) -> str:
     return _finish(db, job, projects)
 
 
-def _still_authorized(db: Session, job: m.DeletionJob) -> bool:
-    role = db.query(m.Membership.role).filter_by(user_id=job.requested_by, organization_id=job.organization_id).scalar()
-    return "destructive" in ROLE_PERMISSIONS.get(role, ())
-
-
 def _cancel(db: Session, job: m.DeletionJob) -> str:
     """Nothing was deleted yet, so give the target back exactly as the acceptance found it."""
-    organizations = update(m.Organization).where(m.Organization.id == job.organization_id, m.Organization.archived_at == job.created_at)
-    projects = update(m.Project).where(m.Project.organization_id == job.organization_id, m.Project.archived_at == job.created_at)
+    mine = and_(m.Project.organization_id == job.organization_id, m.Project.archived_at == job.created_at)
+    # The same locks as the acceptance of the whole organization: it cannot close between the check and the reopening.
+    db.scalars(select(m.Project.id).where(mine).order_by(m.Project.id).with_for_update()).all()
     if job.scope == "organization":
-        db.execute(organizations.values(archived_at=None), execution_options={"synchronize_session": False})
-    # Its organization may be closing meanwhile: then the project stays closed with it.
-    if db.query(m.Organization.archived_at).filter_by(id=job.organization_id).scalar() is None:
-        db.execute(projects.values(archived_at=None), execution_options={"synchronize_session": False})
+        db.execute(update(m.Organization).where(m.Organization.id == job.organization_id, m.Organization.archived_at == job.created_at)
+                   .values(archived_at=None), execution_options={"synchronize_session": False})
+    # If the organization is closing too, the project stays closed with it, and reopens if that is cancelled.
+    closed_at = select(m.Organization.archived_at).where(m.Organization.id == job.organization_id).scalar_subquery()
+    db.execute(update(m.Project).where(mine).values(archived_at=closed_at), execution_options={"synchronize_session": False})
     now = m.utcnow()
     job.status, job.reason, job.updated_at, job.completed_at = "cancelled", "authority_lost", now, now
     record_audit(db, f"{job.scope}.deletion_cancelled", organization_id=job.organization_id, actor_user_id=None,
@@ -401,7 +416,9 @@ def _transfer_costs(db: Session, organization_id: str, rows: list[tuple]) -> Non
 
 def _purge_project(db: Session, job: m.DeletionJob, project_id: str, should_stop: Stop) -> bool:
     """True once the project holds no content. False: stopped, or a worker still uses a trace."""
-    if not (_sweep(db, job, m.AuditLog, _project_audit(project_id, job.organization_id), should_stop)
+    # An organization loses its whole audit at the end: looking for each project's part would only scan it many times.
+    audit = job.scope == "organization" or _sweep(db, job, m.AuditLog, _project_audit(db, project_id, job.organization_id), should_stop)
+    if not (audit
             and _purge_traces(db, job, project_id, should_stop)
             and _purge_exports(db, job, project_id, should_stop)
             and _sweep(db, job, m.ExperimentRunEvaluation, m.ExperimentRunEvaluation.project_id == project_id, should_stop)
@@ -473,13 +490,22 @@ def _reaches_other_projects(db: Session, project_id: str, organization_id: str, 
     ))
 
 
+def _stored_elsewhere(file_path: str | None, path: Path) -> bool:
+    """The export was written to a folder this process does not use: its row is the only clue to the file."""
+    if not file_path:
+        return False
+    # A relative path depends on the folder the API was started from, so only finding the file settles it.
+    return Path(file_path).resolve() != path if Path(file_path).is_absolute() else not path.exists()
+
+
 def _purge_exports(db: Session, job: m.DeletionJob, project_id: str, should_stop: Stop) -> bool:
     """File first: the row is the only record of which file to delete."""
-    for export_id in db.scalars(select(m.ExportJob.id).where(m.ExportJob.project_id == project_id).order_by(m.ExportJob.id)).all():
+    for export_id, file_path in db.execute(select(m.ExportJob.id, m.ExportJob.file_path).where(
+            m.ExportJob.project_id == project_id).order_by(m.ExportJob.id)).all():
         if should_stop():
             return False
         path = _safe_export_path(export_id, exports_dir())
-        if path is None:
+        if path is None or _stored_elsewhere(file_path, path):
             raise _Blocked("unsafe_export_file")
         try:
             path.unlink(missing_ok=True)
@@ -505,6 +531,9 @@ def _purge_experiment_runs(db: Session, job: m.DeletionJob, project_id: str, sho
         if not rows:
             return True
         deleted = db.execute(delete(run).where(run.id.in_([row.id for row in rows])), execution_options={"synchronize_session": False}).rowcount
+        if deleted != len(rows):  # SQLite has no row lock: another call deleted them and moved their cost
+            db.rollback()
+            continue
         _transfer_costs(db, job.organization_id, [(row.created_at, variant_costs(row.by_variant)[0]) for row in rows])
         _commit_batch(db, job, deleted)
     return False
@@ -535,7 +564,7 @@ def _finish(db: Session, job: m.DeletionJob, projects: list[str]) -> str:
             trace_retention_days=None), execution_options={"synchronize_session": False})
     audit = m.AuditLog.organization_id == job.organization_id
     if job.scope == "project":
-        audit = _project_audit(job.target_id, job.organization_id)
+        audit = _project_audit(db, job.target_id, job.organization_id)
     else:
         db.execute(update(m.Organization).where(m.Organization.id == job.organization_id).values(
             name="Organização excluída", slug=f"excluida-{job.organization_id}"), execution_options={"synchronize_session": False})
