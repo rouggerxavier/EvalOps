@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 
 import { parseQualityGateForm } from "@/lib/quality-gate";
-import { sanitizeApiError } from "@/lib/safe-error";
+import { REFUSED, sanitizeApiError } from "@/lib/safe-error";
 import { resolveEnvironment } from "@/lib/environment";
 import { getSession } from "@/lib/auth";
 import {
@@ -739,7 +739,7 @@ export async function saveQualityGateAction(formData: FormData): Promise<void> {
   const project = String(formData.get("project") ?? "");
   const path = projectPath(org, project, "settings");
   const config = parseQualityGateForm(formData);
-  if (!config) redirectWithMessage(path, { error: "Dados inválidos. Verifique os limites do Quality Gate." });
+  if (!config) redirectWithMessage(path, { error: REFUSED.gate });
   let errorMsg: string | null = null;
   try {
     // Resolve authenticated URL context; never trust a submitted project ID.
@@ -766,7 +766,7 @@ export async function saveSamplingAction(formData: FormData): Promise<void> {
   if (!rawPercentage || !Number.isFinite(percentage) || percentage < 0 || percentage > 100
     || (rubricVersion !== null && (!Number.isInteger(rubricVersion) || rubricVersion < 1))
     || Boolean(rubricId) !== (rubricVersion !== null) || (enabled && !rubricId)) {
-    redirectWithMessage(path, { error: "Confira percentual, rubrica e versão da avaliação automática." });
+    redirectWithMessage(path, { error: REFUSED.sampling });
   }
   let errorMsg: string | null = null;
   try {
@@ -786,7 +786,7 @@ export async function retrySamplingAction(formData: FormData): Promise<void> {
   const project = String(formData.get("project") ?? "");
   const path = projectPath(org, project, "settings");
   const traceId = String(formData.get("trace_id") ?? "").trim();
-  if (!traceId || traceId.length > 64) redirectWithMessage(path, { error: "Trace inválido." });
+  if (!traceId || traceId.length > 64) redirectWithMessage(path, { error: REFUSED.trace });
   let errorMsg: string | null = null;
   try {
     const resolved = await resolveProject(org, project);

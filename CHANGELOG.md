@@ -60,6 +60,7 @@
   `422 text_too_long` on PostgreSQL instead of `500`.
 - Two requests that create the same name at the same moment no longer end in a
   `500`. The second gets `409 resource_conflict`.
+- A link to the dashboard can no longer put its own text in an error notice.
 - On PostgreSQL, ingestion rejected every trace whose spans had events, and
   every trace that listed a child span before its parent. The response was
   `202` with the trace under `errors`, so check for traces that never arrived.

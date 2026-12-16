@@ -173,105 +173,25 @@ test("G-02: a new key comes back in the action's answer, never through a redirec
 });
 
 // --- G-23: error sanitization -------------------------------------------
-// Mirror of the sanitizeApiError logic in lib/actions/index.ts.
+const { GENERIC_ERROR, REFUSED, SAFE_DETAIL_MESSAGES, SAFE_HTTP_MESSAGES, sanitizeApiError } = loadTs("lib/safe-error.ts");
 
-const SAFE_HTTP_MESSAGES = {
-  400: "Dados inválidos. Verifique os campos e tente novamente.",
-  401: "Sessão expirada ou não autorizado. Faça login novamente.",
-  402: "Limite do plano atingido.",
-  403: "Sem permissão para esta ação.",
-  404: "Recurso não encontrado.",
-  409: "Conflito: o recurso já existe ou foi modificado.",
-  410: "Export expirado. Gere um novo arquivo.",
-  413: "Payload muito grande.",
-  422: "Dados inválidos. Verifique os campos e tente novamente.",
-  429: "Muitas requisições. Aguarde e tente novamente.",
-};
-
-const SAFE_DETAIL_MESSAGES = {
-  project_slug_taken: "Este slug já está em uso nesta organização. Escolha outro.",
-  organization_slug_taken: "Este slug de organização já está em uso. Escolha outro.",
-  dataset_slug_taken: "Já existe um dataset com este nome. Escolha outro.",
-  api_key_not_revoked: "Revogue a chave antes de excluí-la.",
-  invalid_rubric: "Rubrica inválida. Confira o YAML e tente novamente.",
-  sampling_rubric_required: "Informe a rubrica e sua versão juntas.",
-  rubric_version_not_found: "Esta versão da rubrica não existe. Confira o número da versão.",
-  execution_lease_may_be_active: "O runner ainda pode estar trabalhando. Tente de novo quando o prazo do lease terminar.",
-  execution_already_settled: "O custo desta execução já foi registrado. Recarregue a página.",
-  execution_not_uncertain: "Só uma execução incerta pode ser conciliada. Recarregue a página.",
-};
-
-const GENERIC_ERROR = "Algo deu errado. Tente novamente.";
-
-const LEAK_PATTERNS = [
-  /traceback\s+\(most recent call last\)/i,
-  /sqlalchemy/i,
-  /sqlite/i,
-  /psycopg/i,
-  /postgres/i,
-  /\b(?:IntegrityError|OperationalError|ProgrammingError)\b/,
-  /\b(?:no such table|database is locked|constraint failed|unique constraint failed|foreign key constraint failed)\b/i,
-  /\b(?:relation|column|table)\s+['"]?[\w.]+['"]?\s+does not exist\b/i,
-  /\b(?:select|insert|update|delete)\b.{1,80}\b(?:from|into|set|where|values)\b/is,
-  /file ".*\.py"/i,
-  /line \d+, in /i,
-  /(?:^|[\s'"(=])(?:\/(?:home|users|var|tmp|etc|root|opt|mnt)\/|[A-Za-z]:\\)/i,
-  /\.venv[\\/]/i,
-  / object at 0x[0-9a-fA-F]+/i,
-  /eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/,
-  /\bevk_[a-z0-9_]{4,}/i,
-  /\bsk-[A-Za-z0-9_-]{8,}/,
-  /\bbearer\s+\S{6,}/i,
-  /\bset-cookie\b/i,
-  /\b(?:password|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|authorization)\b\s*[=:]\s*\S/i,
-];
-
-const INVALID_RUBRIC_PREFIX = "Rubrica inválida: ";
-
-function hasLeak(text) {
-  return LEAK_PATTERNS.some((pattern) => pattern.test(text));
-}
-
-function isSafeRubricMessage(message) {
-  return (
-    message.startsWith(INVALID_RUBRIC_PREFIX) &&
-    message.length <= 240 &&
-    !/https?:|www\./i.test(message) &&
-    !hasLeak(message)
-  );
-}
-
-function invalidRubricMessage(body) {
-  try {
-    const detail = JSON.parse(body).detail;
-    if (typeof detail !== "string" || !detail.startsWith("invalid_rubric: ")) return null;
-    const message = INVALID_RUBRIC_PREFIX + detail.slice("invalid_rubric: ".length);
-    return isSafeRubricMessage(message) ? message : null;
-  } catch {
-    return null;
-  }
-}
-
-function sanitizeApiError(message) {
-  const match = /^API (\d{3}):\s*(.*)$/.exec(message);
-  if (match) {
-    const httpStatus = parseInt(match[1], 10);
-    const body = match[2];
-    const rubricMessage = invalidRubricMessage(body);
-    if (rubricMessage) return rubricMessage;
-    const detailMatch = /"detail"\s*:\s*"([a-z0-9_]+)"/i.exec(body);
-    if (detailMatch) {
-      const safeDetail = SAFE_DETAIL_MESSAGES[detailMatch[1]];
-      if (safeDetail) return safeDetail;
-    }
-    return SAFE_HTTP_MESSAGES[httpStatus] ?? GENERIC_ERROR;
-  }
-  // Server actions redirect with an already-sanitized message and pages sanitize it again.
-  if (Object.values(SAFE_HTTP_MESSAGES).includes(message)) return message;
-  if (Object.values(SAFE_DETAIL_MESSAGES).includes(message)) return message;
-  if (isSafeRubricMessage(message)) return message;
-  return GENERIC_ERROR;
-}
+test("G-23: a notice only repeats text the dashboard wrote, because anyone can write the address", () => {
+  const sent = [];
+  let cleared;
+  const { EvoToastBridge } = loadTs("components/shell/EvoToastBridge.tsx", {
+    react: { useEffect: (effect) => effect(), useRef: (current) => ({ current }) },
+    "next/navigation": {
+      usePathname: () => "/keys", useRouter: () => ({ replace: (path) => { cleared = path; } }),
+      useSearchParams: () => new URLSearchParams({ error: text, tab: "all" }),
+    },
+    "@/lib/toast": { emitToast: (toast) => sent.push(toast.message) },
+  });
+  let text = "Sua conta foi bloqueada. Ligue para 0800 000 000.";
+  EvoToastBridge();
+  for (text of [REFUSED.gate, SAFE_DETAIL_MESSAGES.text_too_long, SAFE_HTTP_MESSAGES[409]]) EvoToastBridge();
+  assert.deepEqual(sent, [GENERIC_ERROR, REFUSED.gate, SAFE_DETAIL_MESSAGES.text_too_long, SAFE_HTTP_MESSAGES[409]]);
+  assert.equal(cleared, "/keys?tab=all");
+});
 
 test("G-23: SQL in error body becomes generic message", () => {
   const msg = "API 500: SELECT * FROM traces WHERE id = '123'; -- injected";

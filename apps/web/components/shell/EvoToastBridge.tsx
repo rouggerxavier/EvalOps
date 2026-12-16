@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import { safeErrorMessage } from "@/lib/safe-error";
 import { emitToast, type ToastDetail } from "@/lib/toast";
 
 type FlashRule = {
@@ -30,7 +31,7 @@ const FLASH_RULES: FlashRule[] = [
     key: "error",
     tone: "err",
     title: "Falha",
-    message: (value) => value || "Operação falhou.",
+    message: (value) => safeErrorMessage(value), // anyone can write the address
   },
 ];
 

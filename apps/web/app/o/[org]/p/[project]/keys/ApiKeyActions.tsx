@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useFormStatus } from "react-dom";
 
 import { deleteApiKeyAction, revokeApiKeyAction } from "@/lib/actions";
 import { GENERIC_ERROR } from "@/lib/safe-error";
@@ -13,6 +14,11 @@ type Props = {
   keyId: string;
   revoked: boolean;
 };
+
+function ConfirmButton() {
+  const { pending } = useFormStatus();
+  return <button type="submit" className="btn btn--danger btn--sm" disabled={pending}>Confirmar</button>;
+}
 
 export function ApiKeyActions({ org, project, projectId, keyId, revoked }: Props) {
   const [confirming, setConfirming] = useState(false);
@@ -43,7 +49,7 @@ export function ApiKeyActions({ org, project, projectId, keyId, revoked }: Props
         <input type="hidden" name="project" value={project} />
         <input type="hidden" name="project_id" value={projectId} />
         <input type="hidden" name="key_id" value={keyId} />
-        <button type="submit" className="btn btn--danger btn--sm">Confirmar</button>
+        <ConfirmButton />
       </form>
       <button type="button" className="btn btn--sm" onClick={() => { setConfirming(false); setError(undefined); }}>Cancelar</button>
       {error ? <p role="alert" className="ops-flash ops-flash--error">{error}</p> : null}

@@ -8,13 +8,8 @@
 // backend body>")`. Rendering that raw can leak SQL / tracebacks /
 // paths / tokens straight to the UI. Everything user-visible must pass
 // through `sanitizeApiError` / `safeErrorMessage` first.
-//
-// IMPORTANT: the logic below is mirrored in plain JS in
-// tests/auth/security.test.mjs (the `node --test` runner has no TS loader).
-// When you change a rule here, mirror it there so that safety net
-// stays accurate.
 
-const SAFE_HTTP_MESSAGES: Record<number, string> = {
+export const SAFE_HTTP_MESSAGES: Record<number, string> = {
   400: "Dados inválidos. Verifique os campos e tente novamente.",
   401: "Sessão expirada ou não autorizado. Faça login novamente.",
   402: "Limite do plano atingido.",
@@ -29,7 +24,7 @@ const SAFE_HTTP_MESSAGES: Record<number, string> = {
 
 // Known FastAPI ``detail`` codes that should override the generic status copy.
 // Keep this list tight — only codes vetted as safe (no PII, no schema leak).
-const SAFE_DETAIL_MESSAGES: Record<string, string> = {
+export const SAFE_DETAIL_MESSAGES: Record<string, string> = {
   project_slug_taken: "Este slug já está em uso nesta organização. Escolha outro.",
   organization_slug_taken: "Este slug de organização já está em uso. Escolha outro.",
   dataset_slug_taken: "Já existe um dataset com este nome. Escolha outro.",
@@ -40,6 +35,15 @@ const SAFE_DETAIL_MESSAGES: Record<string, string> = {
   execution_lease_may_be_active: "O runner ainda pode estar trabalhando. Tente de novo quando o prazo do lease terminar.",
   execution_already_settled: "O custo desta execução já foi registrado. Recarregue a página.",
   execution_not_uncertain: "Só uma execução incerta pode ser conciliada. Recarregue a página.",
+  text_too_long: "Um dos textos é longo demais. Encurte e tente novamente.",
+  invalid_text: "Um dos textos tem um caractere que não pode ser salvo. Apague e digite de novo.",
+};
+
+/** What the actions refuse by themselves. Listed here because these also travel in the address. */
+export const REFUSED = {
+  gate: "Dados inválidos. Verifique os limites do Quality Gate.",
+  sampling: "Confira percentual, rubrica e versão da avaliação automática.",
+  trace: "Trace inválido.",
 };
 
 export const GENERIC_ERROR = "Algo deu errado. Tente novamente.";
@@ -123,6 +127,7 @@ export function sanitizeApiError(message: string): string {
   // Server actions redirect with an already-sanitized message and pages sanitize it again.
   if (Object.values(SAFE_HTTP_MESSAGES).includes(message)) return message;
   if (Object.values(SAFE_DETAIL_MESSAGES).includes(message)) return message;
+  if (Object.values(REFUSED).includes(message)) return message;
   if (isSafeRubricMessage(message)) return message;
   return GENERIC_ERROR;
 }
