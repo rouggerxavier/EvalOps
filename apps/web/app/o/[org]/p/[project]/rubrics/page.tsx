@@ -4,6 +4,7 @@ import { Clock, Plus } from "lucide-react";
 import { AuthRequiredPanel } from "@/components/AuthRequiredPanel";
 import { RubricYamlEditor } from "@/components/RubricYamlEditor";
 import { AreaChart, Card, EmptyState, Metric } from "@/components/ui/index";
+import { ActionForm } from "@/components/ActionForm";
 import { createRubricAction, createRubricVersionAction, triggerEvaluationBatchAction } from "@/lib/actions";
 import { getCliJudges, getRubricReport, getRubrics, getRubricVersions, hasAuthToken, resolveProject } from "@/lib/api";
 import { getActiveEnvironment } from "@/lib/active-env";
@@ -121,13 +122,13 @@ export default async function RubricsPage({ params, searchParams }: Props) {
         </div>
         {canWrite ? <details className="ops-create" open={rubrics.length === 0}>
           <summary className="btn btn--sm btn--primary"><Plus size={12} /> Nova rubrica</summary>
-          <form action={createRubricAction} className="ops-form">
+          <ActionForm action={createRubricAction} className="ops-form">
             <input type="hidden" name="org" value={org} />
             <input type="hidden" name="project" value={project} />
             <input type="hidden" name="project_id" value={resolved.project_id} />
             <RubricYamlEditor label="YAML da rubrica" defaultValue={DEFAULT_YAML} judges={cliJudges} />
             <button type="submit" className="btn btn--sm btn--primary">Criar rubrica</button>
-          </form>
+          </ActionForm>
         </details> : null}
       </header>
 
@@ -180,13 +181,13 @@ export default async function RubricsPage({ params, searchParams }: Props) {
                 </div>
                 {canWrite ? <details className="ops-create ops-create--version">
                   <summary className="btn btn--sm">Salvar nova versão</summary>
-                  <form action={createRubricVersionAction} className="ops-form">
+                  <ActionForm action={createRubricVersionAction} className="ops-form">
                     <input type="hidden" name="org" value={org} />
                     <input type="hidden" name="project" value={project} />
                     <input type="hidden" name="rubric_id" value={selected.id} />
                     <RubricYamlEditor label="YAML" defaultValue={latestVersion?.yaml_source ?? ""} judges={cliJudges} />
                     <button type="submit" className="btn btn--sm btn--primary">Criar versão</button>
-                  </form>
+                  </ActionForm>
                 </details> : null}
               </header>
               <div className="ops-rubric-metrics">

@@ -7,3 +7,8 @@ import { expect, type Locator } from "@playwright/test";
 export async function formReady(field: Locator) {
   await expect(field.locator("xpath=ancestor::form").locator('[name="operation"]')).not.toHaveValue("");
 }
+
+/** Waits until React handles `element`, for pages without an `operation` field. React marks each node it hydrates. */
+export async function hydrated(element: Locator) {
+  await expect.poll(() => element.evaluate((node) => Object.keys(node).some((key) => key.startsWith("__reactProps$")))).toBe(true);
+}

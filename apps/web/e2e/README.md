@@ -24,7 +24,7 @@ export E2E_BASE_URL=http://127.0.0.1:3000 E2E_API_BASE_URL=http://127.0.0.1:8001
 npm run test:e2e -- --workers=1 smoke.spec.ts
 ```
 
-As suítes que exigem outra API ou uma variável própria estão no fim deste arquivo.
+`account.spec.ts` só roda com `E2E_ACCOUNT=1`. As suítes que exigem outra API estão no fim deste arquivo.
 
 ## O que cobre
 
@@ -40,7 +40,11 @@ verifica:
 Cobre também o atalho global `G T` → `/traces` e a gaveta móvel com Enter,
 Tab/Shift+Tab, Escape, retorno de foco, navegação e mudança para desktop.
 
-A suíte também falha se a página mostrar a tela de erro, que repete o mesmo título.
+A suíte também falha se a página ficar no carregamento ou mostrar erro, porque essas telas
+repetem o mesmo título.
+
+O servidor de desenvolvimento pode entregar a página segundos antes de o React assumir os
+campos. Antes de digitar ou clicar, use `formReady` ou `hydrated`, de `e2e/form.ts`.
 
 `form-errors.spec.ts` provoca uma falha nos formulários que mostram o erro na própria tela
 e confere que o texto digitado e as seleções continuam lá.

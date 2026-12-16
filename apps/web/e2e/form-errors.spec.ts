@@ -1,4 +1,5 @@
 import { test, expect as baseExpect, type BrowserContext, type Page } from "@playwright/test";
+import { formReady, hydrated } from "./form";
 
 const API = process.env.E2E_API_BASE_URL ?? "http://127.0.0.1:8001/v1";
 
@@ -31,6 +32,7 @@ test("a failed investigation save keeps the text, and the corrected save works",
   const summary = page.getByLabel("Resumo técnico");
   const evidence = page.getByLabel("Evidências (tipo:ID, uma por linha)");
   const save = page.getByRole("button", { name: "Salvar investigação" });
+  await formReady(title);
   await title.fill("Queda de qualidade");
   await page.getByLabel("Ambiente da investigação").selectOption("prod");
   await page.getByLabel("Conclusão da investigação").selectOption("review");
@@ -74,6 +76,7 @@ test("a failed case save keeps the text, and a saved case leaves an empty form",
   const expected = page.getByLabel("Referência esperada JSON");
   const save = page.getByRole("button", { name: "Salvar caso em rascunho" });
   for (const id of ["caso-1", "caso-2"]) {
+    await formReady(sample);
     await sample.fill(id);
     await input.fill('{"pergunta": "sem fechar"');
     await expected.fill('{"resposta": "texto digitado"}');
@@ -98,6 +101,7 @@ test("a failed regression import or comparison keeps the selections", async ({ p
   const submit = page.getByRole("button", { name: "Importar e avaliar" });
   const row = { sample_id: "s1", input: {}, expected: 1, predicted: 1 };
   await page.goto(path);
+  await formReady(file);
   await page.getByLabel("Dataset (slug)").fill(`prices-${stamp}`);
   await page.getByLabel("Alvo", { exact: true }).fill("price");
   await page.getByLabel("Unidade", { exact: true }).fill("BRL");
@@ -108,6 +112,7 @@ test("a failed regression import or comparison keeps the selections", async ({ p
   await expect(page).toHaveURL(/\/evaluations\/tasks\/evaluation_/);
 
   await page.goto(path);
+  await formReady(file);
   const snapshot = page.getByLabel("Snapshot existente");
   const model = page.getByLabel("Modelo existente");
   await snapshot.selectOption({ index: 1 });
@@ -118,6 +123,11 @@ test("a failed regression import or comparison keeps the selections", async ({ p
   await expect(failure(page)).toBeVisible();
   await expect(snapshot).toHaveValue(snapshotId);
   await expect(model).toHaveValue(modelId);
+  // The browser reports no change for the file it already holds, so opening the picker must let go of it.
+  const picker = page.waitForEvent("filechooser");
+  await file.click();
+  await picker;
+  await expect(file).toHaveValue("");
   await page.getByLabel("ID da amostra 1").fill("s1");
   await submit.click();
   await expect(page).toHaveURL(/\/evaluations\/tasks\/evaluation_/);
@@ -125,6 +135,7 @@ test("a failed regression import or comparison keeps the selections", async ({ p
   await page.goto(path);
   const baseline = page.getByRole("combobox", { name: "Baseline", exact: true });
   const candidate = page.getByRole("combobox", { name: "Candidato", exact: true });
+  await formReady(baseline);
   await baseline.selectOption({ index: 1 });
   await candidate.selectOption({ index: 1 });
   const chosen = await baseline.inputValue();
@@ -144,6 +155,7 @@ test("a failed classification import keeps the text and the model", async ({ pag
     rows: [{ sample_id: "s1", prediction: { label: "yes", class_order: ["no", "yes"], probabilities: [0.1, 0.9] } }],
   });
   await page.goto(`${base}/evaluations/tasks/classification`);
+  await formReady(slug);
   await slug.fill(`labels-${stamp}`);
   await page.getByLabel("Modelo", { exact: true }).fill("classifier");
   await page.getByLabel("Versão declarada").fill("v1");
@@ -153,6 +165,7 @@ test("a failed classification import keeps the text and the model", async ({ pag
 
   await page.goto(`${base}/evaluations/tasks/classification`);
   const model = page.getByLabel("Modelo de classificação");
+  await formReady(model);
   await model.selectOption({ index: 1 });
   const modelId = await model.inputValue();
   await slug.fill(`labels-2-${stamp}`);
@@ -172,6 +185,7 @@ test("failed runner forms keep the text, and a registered runner leaves an empty
   const { base } = await openWorkspace(context, baseURL);
   await page.goto(`${base}/evaluations/runners`);
   const policy = page.getByLabel("Política de execução JSON");
+  await formReady(policy);
   await policy.fill('{"rascunho": ');
   await page.getByRole("button", { name: "Salvar versão da política" }).click();
   await expect(failure(page)).toHaveCount(1);
@@ -192,10 +206,79 @@ test("failed runner forms keep the text, and a registered runner leaves an empty
   await expect(name).toHaveValue("");
 });
 
+test("a failed prompt save keeps the text, and a saved prompt clears the error", async ({ page, context, baseURL }) => {
+  const { base } = await openWorkspace(context, baseURL);
+  await page.goto(`${base}/prompts`);
+  for (const id of ["resumo", "triagem"]) {
+    const form = page.locator("form", { hasText: "Criar prompt" });
+    const slug = form.getByLabel("Identificador");
+    const template = form.getByLabel("Template");
+    const variables = form.getByLabel("Variáveis JSON");
+    await hydrated(slug);
+    if (!(await slug.isVisible())) await page.getByText("Novo prompt").click();
+    await slug.fill(id);
+    await template.fill("Resuma o texto em uma frase.");
+    await variables.fill('{"texto": ');
+    await form.getByRole("button").click();
+    await expect(failure(page)).toBeVisible();
+    await expect(slug).toHaveValue(id);
+    await expect(template).toHaveValue("Resuma o texto em uma frase.");
+    await expect(variables).toHaveValue('{"texto": ');
+    await variables.fill('{"texto": "string"}');
+    await form.getByRole("button").click();
+    await expect(page.getByRole("link", { name: id })).toBeVisible();
+    await expect(slug).toHaveValue("");
+    await expect(failure(page)).toHaveCount(0);
+  }
+
+  await page.getByText("Nova versão", { exact: true }).click();
+  const version = page.locator("#prompt-version");
+  await version.getByLabel("Template").fill("Resuma em duas frases.");
+  await version.getByLabel("Metadata JSON").fill("{");
+  await version.getByRole("button", { name: "Publicar versão" }).click();
+  await expect(failure(page)).toBeVisible();
+  await expect(version.getByLabel("Template")).toHaveValue("Resuma em duas frases.");
+  await version.getByLabel("Metadata JSON").fill("{}");
+  await version.getByRole("button", { name: "Publicar versão" }).click();
+  await expect(page.getByRole("heading", { name: "Versão atual: v2" })).toBeVisible();
+  await expect(version.getByLabel("Template")).toHaveValue("Resuma em duas frases.");
+  await expect(failure(page)).toHaveCount(0);
+});
+
+test("a failed rubric save keeps the YAML, on the rubrics page and in the evaluations dialogs", async ({ page, context, baseURL }) => {
+  const { base } = await openWorkspace(context, baseURL);
+  const yaml = (slug: string, max: number) => `slug: ${slug}\nname: Tamanho\ndescription: Limita o tamanho\nthreshold: 0.75\nevaluators:\n  - id: tamanho\n    type: length_bounds\n    config:\n      target: trace.output.text\n      unit: words\n      min: 1\n      max: ${max}\n`;
+  const broken = "slug: [sem fechar";
+  /** Saves broken YAML, checks that it stays, then saves the fixed one. */
+  async function failThenSave(label: string, button: string, fixed: string) {
+    const source = page.getByRole("textbox", { name: label, exact: true });
+    const save = page.getByRole("button", { name: button, exact: true });
+    await hydrated(source);
+    await source.fill(broken);
+    await save.click();
+    await expect(failure(page)).toBeVisible();
+    await expect(source).toHaveValue(broken);
+    await source.fill(fixed);
+    await save.click();
+    await expect(failure(page)).toHaveCount(0);
+  }
+  await page.goto(`${base}/rubrics`);
+  await failThenSave("YAML da rubrica", "Criar rubrica", yaml("tamanho", 100));
+  await expect(page.getByRole("heading", { name: "tamanho", exact: true })).toBeVisible();
+  await page.getByText("Salvar nova versão", { exact: true }).click();
+  await failThenSave("YAML", "Criar versão", yaml("tamanho", 200));
+  await expect(page.getByText(/^v2/).first()).toBeVisible();
+
+  await page.goto(`${base}/evaluations?modal=create`);
+  await failThenSave("YAML da rubrica", "Criar rubrica", yaml("outra", 100));
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 test("a refused recovery request keeps the email", async ({ page }) => {
   // The quickstart stack has no email delivery, so every request is refused.
   await page.goto("/forgot-password");
   const email = page.getByLabel("Email", { exact: true });
+  await hydrated(email);
   await email.fill("pessoa@example.test");
   await page.getByRole("button", { name: "Enviar link de recuperação" }).click();
   await expect(page.locator("#recovery-error")).toBeVisible();

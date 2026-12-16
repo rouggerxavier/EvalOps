@@ -43,6 +43,7 @@ test("batch form explains verdict skips and errored or partial retries beside th
     "@/lib/active-env": { getActiveEnvironment: async () => "dev" },
     "@/lib/actions": { createRubricAction: "/create", createRubricVersionAction: "/version", triggerEvaluationBatchAction: "/batch" },
     "@/components/RubricYamlEditor": { RubricYamlEditor: () => null },
+    "@/components/ActionForm": { ActionForm: "form" },
   });
   const html = renderToStaticMarkup(await Page({
     params: Promise.resolve({ org: "org", project: "project" }), searchParams: Promise.resolve({}),

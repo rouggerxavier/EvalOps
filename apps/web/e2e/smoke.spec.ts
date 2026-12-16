@@ -19,8 +19,21 @@ const ROUTES: { path: string; heading: RegExp; label: string }[] = [
 ];
 
 async function expectLoaded(page: Page) {
-  // The error screens repeat the page title, so the heading alone does not prove that the page loaded.
-  await expect(page.getByRole("button", { name: "Tentar novamente" }).or(page.getByText("Projeto indisponível"))).toHaveCount(0);
+  // Loading and error screens repeat the page title, so the heading alone does not prove that the page loaded.
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Tentar novamente" })
+    .or(page.locator("[role=alert]:not(#__next-route-announcer__)"))
+    .or(page.getByText(/não foi possível carregar|indisponível/i))).toHaveCount(0);
+}
+
+/**
+ * Opens the overview and waits until React handles the shell: a key pressed earlier is lost.
+ * The toast only shows up after the shell mounts, which is also when it starts listening to the keyboard.
+ */
+async function openShell(page: Page, base: string) {
+  await page.goto(`${base}?created=1`);
+  await expect(page.getByText("Recurso criado com sucesso.")).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`${base}$`));
 }
 
 test.describe("Phase 8 cockpit smoke", () => {
@@ -58,7 +71,7 @@ test.describe("Phase 8 cockpit smoke", () => {
   }
 
   test("global shortcut G T navigates to traces", async ({ page }) => {
-    await page.goto(base);
+    await openShell(page, base);
     await page.keyboard.press("g");
     await page.keyboard.press("t");
     await page.waitForURL(new RegExp(`${base}/traces(\\?|$)`));
@@ -67,7 +80,7 @@ test.describe("Phase 8 cockpit smoke", () => {
 
   test("mobile menu keeps keyboard focus and closes on escape, navigation and resize", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 900 });
-    await page.goto(base);
+    await openShell(page, base);
     const toggle = page.locator('button[aria-controls="ops-sidebar"]');
     const menu = page.getByRole("dialog", { name: "Navegação principal" });
     await toggle.focus();

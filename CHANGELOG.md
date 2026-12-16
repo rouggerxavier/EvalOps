@@ -29,9 +29,9 @@
 
 ### Fixed
 
-- Investigation, case, import, comparison, runner, and password recovery forms
-  keep the typed text and the selections when saving fails. Before, they went
-  back to their initial values.
+- Investigation, case, import, comparison, runner, prompt, rubric, and password
+  recovery forms keep the typed text and the selections when saving fails.
+  Before, they went back to their initial values.
 
 ### Upgrade notes
 

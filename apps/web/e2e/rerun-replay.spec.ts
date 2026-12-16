@@ -2,6 +2,7 @@
  * Rerun from the trace page through Redis and the arq worker. Needs the full stack: `docker compose up`.
  */
 import { test, expect, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
+import { hydrated } from "./form";
 
 const API = process.env.E2E_API_BASE_URL ?? "http://127.0.0.1:8001/v1";
 
@@ -31,7 +32,9 @@ async function openTrace(page: Page, context: BrowserContext, request: APIReques
 }
 
 async function rerun(page: Page) {
-  await page.getByRole("button", { name: "Repetir chamada LLM" }).click();
+  const open = page.getByRole("button", { name: "Repetir chamada LLM" });
+  await hydrated(open);
+  await open.click();
   await page.getByRole("dialog").getByRole("button", { name: "Repetir chamada LLM" }).click();
   const queued = page.locator(".attention", { hasText: "Reexecução enfileirada" });
   await expect(queued).toBeVisible({ timeout: 30_000 });
