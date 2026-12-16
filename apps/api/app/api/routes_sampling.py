@@ -53,7 +53,7 @@ def retry_sampling_job(trace_id: str, payload: EvaluationSamplingRetryIn | None 
         })
     record_audit(db, "evaluation.sampling_retry_requested", organization_id=project.organization_id,
                  target_type="trace", target_id=trace_id,
-                 payload={"previous_status": job.status, "confirm_possible_charge": bool(payload and payload.confirm_possible_charge)})
+                 payload={"project_id": project.id, "previous_status": job.status, "confirm_possible_charge": bool(payload and payload.confirm_possible_charge)})
     job.status, job.reason = "pending", None
     job.next_attempt_at = job.updated_at = utcnow()
     db.commit()

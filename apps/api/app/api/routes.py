@@ -61,11 +61,19 @@ def _decode_cursor(cursor: str) -> tuple[datetime, str]:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="invalid_cursor")
 
 
+def _open_organizations(db: Session, user: User) -> list[Organization]:
+    return (
+        db.query(Organization)
+        .join(Membership, Membership.organization_id == Organization.id)
+        .filter(Membership.user_id == user.id, Organization.archived_at.is_(None))
+        .order_by(Membership.created_at, Organization.id)
+        .all()
+    )
+
+
 @router.get("/me")
 def get_me(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    memberships = db.query(Membership).filter(Membership.user_id == user.id).all()
-    orgs = [db.get(Organization, m.organization_id) for m in memberships]
-    organizations = [OrganizationOut.model_validate(org).model_dump() for org in orgs if org]
+    organizations = [OrganizationOut.model_validate(org).model_dump() for org in _open_organizations(db, user)]
     return {
         "user": {"id": user.id, "email": user.email, "name": user.name},
         "organizations": organizations,
@@ -75,10 +83,7 @@ def get_me(user: User = Depends(get_current_user), db: Session = Depends(get_db)
 
 @router.get("/organizations")
 def list_organizations(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    memberships = db.query(Membership).filter(Membership.user_id == user.id).all()
-    orgs = [db.get(Organization, m.organization_id) for m in memberships]
-    data = [OrganizationOut.model_validate(org).model_dump() for org in orgs if org]
-    return {"data": data}
+    return {"data": [OrganizationOut.model_validate(org).model_dump() for org in _open_organizations(db, user)]}
 
 
 @router.post("/organizations", status_code=status.HTTP_201_CREATED, response_model=OrganizationOut)

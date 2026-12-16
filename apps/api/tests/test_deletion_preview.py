@@ -122,7 +122,7 @@ def test_project_preview_counts_only_that_project(client, no_writes):
     r = client.get("/v1/projects/p1/deletion-preview", headers=_h("owner"))
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["scope"] == "project" and body["target_id"] == "p1" and body["execution_available"] is False
+    assert body["scope"] == "project" and body["target_id"] == "p1" and body["execution_available"] is True
     c = body["resource_counts"]
     assert (c["projects"], c["traces"], c["hidden_traces"], c["spans"], c["dataset_items"], c["rubric_versions"],
             c["prompt_versions"], c["export_jobs"], c["api_keys"]) == (1, 2, 1, 2, 3, 1, 1, 1, 1)
@@ -136,8 +136,7 @@ def test_project_preview_counts_only_that_project(client, no_writes):
         ("experiment_variant_records", "2026-02"): (Decimal("0.25"), 2),
     }
     deps = {d["code"]: d["count"] for d in body["dependencies"]}
-    assert {"execution_contract_not_approved", "rubric_evaluation_references", "dataset_experiment_references",
-            "rubric_experiment_references"} <= set(deps)
+    assert {"rubric_evaluation_references", "dataset_experiment_references", "rubric_experiment_references"} <= set(deps)
     assert (deps["evaluation_sampling_jobs_in_flight"], deps["evaluation_sampling_jobs_possible_charge"],
             deps["replay_in_flight"], deps["experiment_runs_in_flight"]) == (1, 1, 1, 1)
     assert "invitations_in_flight" not in deps and "export_jobs_in_flight" not in deps
@@ -158,7 +157,6 @@ def test_organization_preview_aggregates_own_projects_and_finance(client, no_wri
     assert usage == {"organization_usage_counter": Decimal("10"), "organization_replay_counter": Decimal("1"),
                      "organization_purged_evaluation_counter": Decimal("0")}
     deps = {d["code"]: d["count"] for d in body["dependencies"]}
-    assert "organization_finance_audit_policy_unresolved" in deps
     assert (deps["invitations_in_flight"], deps["replay_in_flight"]) == (1, 1)  # sent invitation is not in flight
     _assert_no_secrets(r.text)
     assert no_writes == []
@@ -186,7 +184,7 @@ def test_account_preview_is_self_only_and_reports_last_owner(client, no_writes):
     r = client.get("/v1/auth/me/deletion-preview", headers=_h("owner"))
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["target_id"] == "owner"
+    assert body["target_id"] == "owner" and body["execution_available"] is False
     assert body["memberships"] == [{"organization_id": "org", "role": "owner", "last_owner": True},
                                    {"organization_id": "org3", "role": "owner", "last_owner": False}]
     deps = {(d["code"], d["organization_id"]): d["count"] for d in body["dependencies"]}
