@@ -489,6 +489,8 @@ def run_experiment(
     experiment = _experiment_or_404(experiment_id, user.id, db, "write")
     if experiment.kind != "legacy_synthetic":
         raise HTTPException(409, "comparison_endpoint_required")
+    if db.get(Dataset, experiment.dataset_id).task_type != "text":
+        raise HTTPException(409, "experiment_requires_text_dataset")
 
     # Fix-7B.5 (A-08): mirror the evaluation route's judge budget gate so an
     # experiment whose rubric uses llm_judge cannot bypass the plan budget.

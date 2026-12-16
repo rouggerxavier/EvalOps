@@ -433,3 +433,9 @@ def test_conversation_experiment_rejects_structured_dataset():
         "variants": [{"name": "control", "model": "openai/gpt-4o-mini", "params": {}}], "baseline_variant": "control"})
     assert response.status_code == 409, response.text
     assert response.json() == {"detail": "experiment_requires_text_dataset"}
+    with SessionLocal() as db:  # Created before the API refused these datasets.
+        db.add(m.Experiment(id="exp_old", project_id=project, name="Old", dataset_id=dataset["id"], rubric_id=rubric.json()["rubric"]["id"],
+            variants=[{"name": "control", "model": "openai/gpt-4o-mini", "params": {}}], baseline_variant="control", pass_criteria={}))
+        db.commit()
+    old = client.post("/v1/experiments/exp_old/run", headers=headers, json={})
+    assert old.status_code == 409 and old.json() == {"detail": "experiment_requires_text_dataset"}

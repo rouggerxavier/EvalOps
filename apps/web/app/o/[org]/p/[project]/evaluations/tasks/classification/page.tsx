@@ -14,8 +14,8 @@ export default async function ClassificationPage({ params }: { params: Promise<{
     const result = await taskRead<{ data: { id: string; item_count: number; access_label: { allowed_environments: string[] } }[] }>(`/datasets/${dataset.id}/snapshots`);
     return result.data.filter(row => row.access_label.allowed_environments.includes(environment)).map(row => ({ id: row.id, label: `${dataset.slug} · ${row.item_count} amostras · ${row.id}` }));
   }))).flat();
-  const models = await taskRead<{ data: { id: string; name: string; version_ref: string; task_type: string }[] }>(`/projects/${resolved.project_id}/model-versions`);
+  const models = await taskRead<{ data: { id: string; name: string; version_ref: string; task_type: string; access_label: { allowed_environments: string[] } }[] }>(`/projects/${resolved.project_id}/model-versions`);
   return <div className="page ops-page"><header className="ops-page-header"><div><h1>Classificação offline</h1><p>Matriz, métricas por classe e calibração calculadas pela API. Nenhum modelo é executado.</p></div><Link href={`/o/${org}/p/${project}/evaluations/tasks`}>Avaliações por tarefa</Link></header>
-    {capabilities.permissions.includes("write") ? <section className="card"><h2>Nova avaliação de classificação</h2><ClassificationForm org={org} project={project} environment={environment} snapshots={snapshots} models={models.data.filter(row => row.task_type === "classification")} /></section> : <p>Sem permissão de escrita.</p>}
+    {capabilities.permissions.includes("write") ? <section className="card"><h2>Nova avaliação de classificação</h2><ClassificationForm org={org} project={project} environment={environment} snapshots={snapshots} models={models.data.filter(row => row.task_type === "classification" && row.access_label.allowed_environments.includes(environment))} /></section> : <p>Sem permissão de escrita.</p>}
   </div>;
 }

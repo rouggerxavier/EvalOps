@@ -41,8 +41,10 @@ for (const width of [1280, 375]) {
     await page.screenshot({ path: `/tmp/evalops-f3-${width}.png`, fullPage: true });
     await page.goto(`${base}/classification`);
     await expect(page.getByLabel("Snapshot de classificação").getByRole("option", { name: `classes-${stamp}`, exact: false })).toHaveCount(1);
+    await expect(page.getByRole("option", { name: "logistic", exact: false })).toHaveCount(1);
     await context.addCookies([{ name: "evalops_env", value: "staging", url: baseURL! }]);
     await page.reload();
     await expect(page.getByLabel("Snapshot de classificação").getByRole("option", { name: `classes-${stamp}`, exact: false })).toHaveCount(0);
+    await expect(page.getByRole("option", { name: "logistic", exact: false })).toHaveCount(0);
   });
 }
