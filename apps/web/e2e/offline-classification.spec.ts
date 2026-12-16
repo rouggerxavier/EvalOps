@@ -37,5 +37,7 @@ for (const width of [1280, 375]) {
     expect(facts.some((fact: { definition_id: string; state: string; scope: string }) => fact.definition_id === "classification.roc_auc" && fact.scope === "group" && fact.state === "not_applicable")).toBeTruthy();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     await page.screenshot({ path: `/tmp/evalops-f3-${width}.png`, fullPage: true });
+    await page.goto(`${base}/classification`);
+    await expect(page.getByLabel("Snapshot de classificação").getByRole("option", { name: `classes-${stamp}`, exact: false })).toHaveCount(1);
   });
 }

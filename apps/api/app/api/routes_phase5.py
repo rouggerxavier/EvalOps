@@ -290,7 +290,7 @@ def list_datasets(
     _project_or_404(project_id, user.id, db)
     rows = db.query(Dataset).filter(Dataset.project_id == project_id).order_by(Dataset.created_at.desc()).all()
     from app.domain.tasks.service import serialize
-    return {"data": [serialize(row) if row.task_type == "regression" else DatasetOut.model_validate(row).model_dump() for row in rows]}
+    return {"data": [serialize(row) if row.task_type != "text" else DatasetOut.model_validate(row).model_dump() for row in rows]}
 
 
 def create_dataset(
