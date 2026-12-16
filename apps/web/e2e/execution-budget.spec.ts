@@ -82,7 +82,12 @@ for (const width of [1280, 375]) {
       return run.execution_id as string;
     }
     async function declare() {
+      // Ambiguous in Portuguese: the browser refuses it before anything is sent.
+      await section.getByLabel("Custo real em USD").fill("1.250");
+      expect(await section.getByLabel("Custo real em USD").evaluate((input: HTMLInputElement) => input.validity.patternMismatch)).toBe(true);
+      await section.getByRole("checkbox").check();
       await section.getByLabel("Custo real em USD").fill("0,00");
+      await expect(section.getByRole("checkbox")).not.toBeChecked();  // it confirmed the previous amount
       await section.getByLabel("Motivo").fill("Nada foi cobrado pelo provider");
       await section.getByLabel("Confirmo USD 0.00 como custo real", { exact: false }).check();
       await section.getByRole("button", { name: "Registrar custo e encerrar" }).click();

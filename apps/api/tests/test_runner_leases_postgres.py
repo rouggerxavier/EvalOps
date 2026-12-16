@@ -247,9 +247,12 @@ def test_postgres_reconciliation_never_beats_an_active_runner(postgres, report_f
         assert db.query(m.ExecutionReconciliation).count() == 0
 
 
+@pytest.mark.parametrize("replay", [False, True])
 @pytest.mark.parametrize("demoted", ["member", None])
-def test_postgres_owner_demoted_while_waiting_cannot_reconcile(postgres, demoted):
+def test_postgres_owner_demoted_while_waiting_cannot_reconcile_or_replay(postgres, demoted, replay):
     ctx = r.lapsed()
+    if replay:
+        assert r.reconcile(ctx).status_code == 201
     with postgres() as db, ThreadPoolExecutor(max_workers=1) as pool:
         db.execute(text("SELECT id FROM projects WHERE id = :id FOR UPDATE"), {"id": ctx["project"]})
         future = pool.submit(lambda: r.reconcile(ctx))
@@ -265,8 +268,8 @@ def test_postgres_owner_demoted_while_waiting_cannot_reconcile(postgres, demoted
             db.delete(membership)
         db.commit()
         refused = future.result()
-    assert refused.status_code == (403 if demoted else 401)
-    assert settlements(postgres, ctx["execution"]) == 0
+    assert refused.status_code == (403 if demoted else 404 if replay else 401)
+    assert settlements(postgres, ctx["execution"]) == replay
 
 
 @pytest.mark.parametrize("dialect", ["sqlite", "postgresql"])

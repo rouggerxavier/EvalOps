@@ -37,7 +37,9 @@ export async function planOperation(_previous: { error?: string }, form: FormDat
       const execution = await taskRead<{ project_id: string }>(`/executions/${encodeURIComponent(id)}`);
       if (execution.project_id !== resolved.project_id) throw new Error("Execução não pertence ao projeto.");
       const amount = String(form.get("amount")).trim().replace(",", ".");
-      await taskWrite(`/executions/${encodeURIComponent(id)}/reconciliation`, { amount_usd: amount, reason: String(form.get("reason")) }, operation);
+      // A textarea counts a line break as one character but submits two (CRLF), which could pass the API limit.
+      const reason = String(form.get("reason")).replace(/\r\n/g, "\n");
+      await taskWrite(`/executions/${encodeURIComponent(id)}/reconciliation`, { amount_usd: amount, reason }, operation);
       revalidatePath(`${base}/${id}`);
       return {};
     } else throw new Error("Operação inválida.");

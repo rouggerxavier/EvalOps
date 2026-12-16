@@ -16,7 +16,7 @@ Uma execução tem um único attempt. Token inválido, attempt divergente, crede
 
 Claim, heartbeat e complete revalidam a identidade original selada: chave e principal, ou JWT com versão, jti e expiração. Revalidam também membership, fontes transitivas, runner, policy corrente, budget da organização e reserva ativa. Policy mais permissiva não amplia o manifest selado.
 
-A revalidação confronta também os valores e slots reservados com os limites vigentes. Overspend conhecido impede claim de outra execução ainda queued quando reserva + gasto ultrapassam o orçamento. Gasto ocorrido em outra execução não impede o runner de registrar o custo de um trabalho já running.
+Para uma execução queued, a revalidação confronta também os valores e slots reservados com os limites vigentes. Overspend conhecido impede claim de outra execução ainda queued quando reserva + gasto ultrapassam o orçamento. Gasto ocorrido em outra execução não impede o runner de registrar o custo de um trabalho já running.
 
 O que acontece com uma execução já running quando o owner muda uma configuração:
 
@@ -36,7 +36,7 @@ A interrupção por policy ou budget acontece no próximo replay de claim, heart
 ## Estados e dinheiro
 
 - O complete aceito encerra o lease e grava o attempt. Custo provided liquida uma única vez pelo ledger existente. Overspend é preservado e gera o aviso `reported_cost_exceeds_reserved_limit`. Custo unknown mantém o hold e nunca vira zero. O relatório terminal é o ack de isolamento e libera o slot.
-- Lease expirado (por TTL de 60 s ou por `limits.wall_time_s` + 30 s desde `claimed_at`) sem terminal vira uncertain, com o hold e o slot mantidos. Nenhuma tentativa nova é criada: retry exige novo plano, admissão e reserva. A expiração é detectada de forma preguiçosa, sob lock de projeto, em claim, heartbeat, complete e cancel. Não há varredura em background.
+- Lease expirado (por TTL de 60 s ou por `limits.wall_time_s` + 30 s desde `claimed_at`) sem terminal vira uncertain, com o hold e o slot mantidos. Nenhuma tentativa nova é criada: retry exige novo plano, admissão e reserva. A expiração é detectada de forma preguiçosa, sob lock de projeto, em claim, heartbeat, complete, cancel e conciliação. Não há varredura em background.
 - Desabilitar o runner ou revogar a credencial do lease deixa a execução uncertain na mesma transação.
 - Cancel em running só registra o pedido. O runner confirma com complete `status=cancelled`. Esse status sem pedido recebe 422. Se o runner terminar com outro status antes do ack, esse desfecho prevalece.
 - Um relatório após expiração, cancelamento ou terminal recebe 409 sem mudar o estado. Ele fica em `execution_late_reports`: deduplicado por hash, até 20 por attempt e sem liquidar custo.
@@ -47,7 +47,7 @@ Uma execução uncertain com gasto desconhecido retém a reserva e, sem relatór
 
 `POST /v1/executions/{id}/reconciliation` com Idempotency-Key e `{"amount_usd": "0.25", "reason": "..."}`. Responde 201 com `{id, execution_id, amount_usd, reason, created_by, created_at, warnings}`. `GET` no mesmo caminho devolve `{"execution_id", "reconciliation"}`, com `null` quando não há registro.
 
-- Só o owner, com o próprio login. Member e viewer recebem 403, chave de serviço recebe 403 e outra organização recebe 404. O owner concilia também trabalho oculto por restrição de fonte, pela API, sem receber o manifest.
+- Só o owner, com o próprio login. Member e viewer recebem 403, chave de serviço recebe 403 e outra organização recebe 404. Trabalho oculto responde 404 a quem não é owner, como nas outras rotas. O owner concilia também trabalho oculto por restrição de fonte, pela API, sem receber o manifest.
 - O custo é obrigatório. Zero vale quando declarado; campo ausente ou nulo recebe 422. O motivo é obrigatório, com até 2000 caracteres.
 - O valor liquida a reserva uma única vez, no período em que ela foi feita, e libera o slot. Acima do teto reservado, o valor real é mantido, conta no orçamento daquele período e gera o aviso `reported_cost_exceeds_reserved_limit`.
 - É um registro novo em `execution_reconciliations`, imutável. Status uncertain, attempt, lease e relatórios tardios não mudam. Um relatório que chega depois continua sendo só evidência.

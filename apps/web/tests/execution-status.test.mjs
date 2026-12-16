@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadTs } from "./helpers/load-ts.mjs";
 
-const { executionStatus, ledgerSpend, reconciliationState, spend, uncertaintyNotes } = loadTs("lib/execution-status.ts");
+const { executionStatus, ledgerSpend, reconciliationState, spend, uncertaintyNotes, USD_PATTERN } = loadTs("lib/execution-status.ts");
 const now = Date.parse("2026-12-15T12:00:00Z");
 const held = { state: "reserved", slots_active: true, reserved_limit_usd: "0.01000000", known_spent_usd: null, held_usd: "0.01000000" };
 const execution = (status, budget = held, lease = null) => ({ status, attempts: [], control: { plan_id: "p", cancel_requested_at: null, budget, lease } });
@@ -66,6 +66,12 @@ test("reconciliation opens only for an uncertain open charge whose lease deadlin
   assert.equal(state("succeeded", open, lease(past, "completed")), null);
   assert.equal(state("uncertain", { ...held, state: "settled" }, lease(past, "expired")), null);
   assert.equal(reconciliationState({ status: "uncertain" }, now), null);
+});
+
+test("an amount that could be a thousands separator is refused, because the record cannot be changed", () => {
+  const accepts = (typed) => new RegExp(`^(?:${USD_PATTERN})$`, "v").test(typed);  // how browsers compile the attribute
+  for (const typed of ["0", "0,00", "0.125", "0,125", "1,25", "1.5", "1250", "1,2500", "12.34567891", "1000000000"]) assert.ok(accepts(typed), typed);
+  for (const typed of ["1.250", "1,250", "12.500", "1.250,00", "1,250.00", "1.123456789", "", "-1", "1e3", ",5", "1,"]) assert.ok(!accepts(typed), typed);
 });
 
 test("a reconciled cost is the owner's word, even when the runner had named a fixture price", () => {

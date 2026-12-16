@@ -37,6 +37,11 @@ def lapsed(**kwargs):
     return ctx
 
 
+def possible_charges(ctx):
+    preview = h.client.get(f"/v1/projects/{ctx['project']}/deletion-preview", headers=ctx["headers"]).json()
+    return {row["code"]: row["count"] for row in preview["dependencies"]}.get("executions_possible_charge", 0)
+
+
 def state():
     with h.SessionLocal() as db:
         return {table: db.execute(text(f"SELECT * FROM {table}")).all() for table in (
@@ -50,6 +55,7 @@ def test_owner_settles_once_in_the_original_period_and_frees_the_slot(monkeypatc
     lease = t.leased(ctx)
     t.expire(ctx["execution"])
     assert t.finish(ctx, lease, t.report()).status_code == 409  # refused report: kept, never settled
+    assert possible_charges(ctx) == 1
     monkeypatch.setattr(b, "current_period", lambda: "2026-02")
     t.enqueue(ctx["headers"], ctx["project"], ctx["plan"], expected=429)
     before, evidence = t.execution(ctx), state()
@@ -64,6 +70,7 @@ def test_owner_settles_once_in_the_original_period_and_frees_the_slot(monkeypatc
 
     after = t.execution(ctx)
     assert (after["status"], after["attempts"], after["control"]["lease"]) == ("uncertain", before["attempts"], before["control"]["lease"])
+    assert possible_charges(ctx) == 0
     unchanged = state()
     for table in ("executions", "execution_leases", "execution_attempts", "execution_late_reports"):
         assert unchanged[table] == evidence[table] and evidence[table]
@@ -183,8 +190,12 @@ def test_only_a_personal_owner_login_of_the_same_organization_reaches_it():
 
 
 def test_owner_reconciles_work_hidden_by_a_source_restriction_without_seeing_it():
-    headers, project, _ = h.bootstrap()
+    headers, project, org = h.bootstrap()
     t.configure(headers, project, monthly="10")
+    with h.SessionLocal() as db:
+        db.add(m.User(id="member", email="member@example.com", name="Member")); db.flush()
+        db.add(m.Membership(user_id="member", organization_id=org, role="member")); db.commit()
+    member = {"Authorization": "Bearer " + create_access_token(sub="member", email="member@example.com", name="Member")}
     access = {"environment": "dev", "independent": True, "allowed_environments": ["dev", "prod"],
               "justification": "Independent synthetic fixture", "evidence": "Synthetic construction v1"}
     dataset = h.post(f"/projects/{project}/datasets", {"slug": "shared", "task_type": "regression", "task_schema": {"target": {"name": "price", "unit": "BRL"}},
@@ -195,9 +206,11 @@ def test_owner_reconciles_work_hidden_by_a_source_restriction_without_seeing_it(
     sealed = h.post(f"/projects/{project}/execution-plans", {"runner_id": runner["id"], "manifest": import_payload(snap, model)["manifest"]}, headers)
     ctx = {"headers": headers, "runner": runner["id"], "key": t.credential(headers, runner)["key"], "execution": t.enqueue(headers, project, sealed)["id"]}
     lease = t.leased(ctx)
+    assert reconcile(ctx, headers=member).status_code == record(ctx, member).status_code == 403
     h.post(f"/task-resources/dataset/{dataset['id']}/restrict", {"allowed_environments": ["prod"], "access_revision": 1}, headers, expected=200)
     assert t.beat(ctx, lease).status_code == 409
     assert h.client.get(f"/v1/executions/{ctx['execution']}", headers=headers).status_code == 404
+    assert reconcile(ctx, headers=member).status_code == record(ctx, member).status_code == 404
     with h.SessionLocal() as db:
         deadline = t.leases.server_timestamp(db.get(m.ExecutionLease, ctx["execution"]).expires_at)
     with pytest.MonkeyPatch.context() as patch:

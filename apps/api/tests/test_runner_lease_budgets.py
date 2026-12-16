@@ -2,7 +2,10 @@
 import pytest
 
 from app import models as m
+from app.domain.tasks import execution_budget as b
 import test_runner_leases as t
+from test_execution_imports import payload as import_payload
+from test_runner_control import credential, runner_body
 
 
 RUNTIME_BUDGET_CHANGES = ("overspend", "project_cost", "project_budget", "project_parallel", "organization_parallel")
@@ -87,8 +90,39 @@ def test_runtime_budget_revalidation(change):
     assert_runtime_budget_revalidation(change)
 
 
+def assert_runs_to_the_end(ctx):
+    lease = t.claim(ctx).json()["lease"]
+    assert t.beat(ctx, lease).status_code == 200
+    assert t.finish(ctx, lease, t.report()).json()["status"] == "succeeded"
+
+
+@pytest.mark.parametrize("put", [put_policy, put_organization])
+def test_parallelism_below_what_one_running_execution_uses_does_not_interrupt_it(put):
+    headers, project, _ = t.h.bootstrap()
+    t.configure(headers, project, monthly="10", parallel=2)
+    _, snapshot, model, predictions = t.h.fixture(headers, project)
+    runner = t.h.post(f"/projects/{project}/runners", {**runner_body(), "max_parallel": 2}, headers)
+    manifest = import_payload(snapshot, model, predictions)["manifest"]
+    manifest["limits"].update(max_cost_usd="1", max_parallel=2)
+    sealed = t.h.post(f"/projects/{project}/execution-plans", {"runner_id": runner["id"], "manifest": manifest}, headers)
+    ctx = {"headers": headers, "project": project, "runner": runner["id"], "key": credential(headers, runner)["key"],
+           "execution": t.enqueue(headers, project, sealed)["id"]}
+    t.leased(ctx)
+    put(ctx, max_parallel=1)
+    assert_runs_to_the_end(ctx)
+
+
+def test_next_month_budget_below_one_running_execution_does_not_interrupt_it(monkeypatch):
+    monkeypatch.setattr(b, "current_period", lambda: "2026-01")
+    ctx = t.setup()
+    t.leased(ctx)
+    monkeypatch.setattr(b, "current_period", lambda: "2026-02")  # no commitments yet, so any budget is accepted
+    put_organization(ctx, monthly_budget_usd="0.1")
+    assert_runs_to_the_end(ctx)
+
+
 @pytest.mark.parametrize("call", ["replay", "heartbeat", "complete"])
-@pytest.mark.parametrize("change", ["policy_disabled", "budget_disabled", "wall_time", "tool_calls", "tokens"])
+@pytest.mark.parametrize("change", ["policy_disabled", "budget_disabled", "wall_time", "tool_calls", "tokens", "adapter", "environment"])
 def test_emergency_switches_and_safety_limits_still_interrupt_running_work(change, call):
     ctx = t.setup()
     lease = t.leased(ctx)
@@ -96,7 +130,9 @@ def test_emergency_switches_and_safety_limits_still_interrupt_running_work(chang
         put_organization(ctx, enabled=False)
     else:
         limits = ctx["plan"]["manifest"]["limits"]
-        put_policy(ctx, **{"policy_disabled": {"enabled": False}, "wall_time": {"max_wall_time_s": limits["wall_time_s"] - 1},
+        put_policy(ctx, **{"policy_disabled": {"enabled": False}, "environment": {"environments": ["prod"]},
+                           "adapter": {"allowed_adapters": [{"id": "other", "version": "1"}]},
+                           "wall_time": {"max_wall_time_s": limits["wall_time_s"] - 1},
                            "tool_calls": {"max_tool_calls": limits["max_tool_calls"] - 1},
                            "tokens": {"max_tokens": limits["max_tokens"] - 1}}[change])
     response = {"replay": lambda: t.claim(ctx), "heartbeat": lambda: t.beat(ctx, lease),

@@ -158,7 +158,8 @@ def content_preview(db: Session, *, scope: str, target_id: str, organization_id:
         ("replay_in_flight", m.Trace, m.Trace.metadata_json["replay_status"].as_string().in_(["queued", "running"])),
         # Task/execution statuses per their CHECK constraints; uncertain/unknown may hide spend.
         ("executions_in_flight", m.Execution, m.Execution.status.in_(["queued", "running"])),
-        ("executions_possible_charge", m.Execution, m.Execution.status == "uncertain"),
+        ("executions_possible_charge", m.Execution, (m.Execution.status == "uncertain")
+         & m.Execution.id.not_in(db.query(m.ExecutionReconciliation.execution_id))),
         ("task_evaluations_in_flight", m.TaskEvaluation, m.TaskEvaluation.status.in_(["queued", "running"])),
         ("execution_reservations_held", m.ExecutionReservation, m.ExecutionReservation.state == "reserved"),
         ("execution_reservations_unknown", m.ExecutionReservation, m.ExecutionReservation.state == "unknown"),

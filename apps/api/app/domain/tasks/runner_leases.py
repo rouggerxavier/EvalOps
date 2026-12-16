@@ -349,7 +349,11 @@ def owned_execution(db, actor, execution_id):
     execution = db.get(m.Execution, execution_id)
     if execution is None:
         raise HTTPException(404, "not_found")
-    s.project_access(db, actor, execution.project_id, "admin")
+    try:
+        s.project_access(db, actor, execution.project_id, "admin")
+    except HTTPException:
+        s.load(db, actor, "execution", execution_id)  # work hidden from a member stays a 404 here too
+        raise
     return execution
 
 

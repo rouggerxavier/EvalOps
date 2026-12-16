@@ -37,6 +37,9 @@ export function spend(execution: ImportedExecution) {
   return cost.state === "provided" ? reported(cost.amount_usd, cost.measurement_source) : unreportedCosts[cost.state];
 }
 
+/** The record cannot be changed, so "1.250" is refused: it may mean 1250 or 1.25. Below one there is no doubt. */
+export const USD_PATTERN = "[0-9]{1,10}([.,]([0-9]{1,2}|[0-9]{4,8}))?|0[.,][0-9]{3}";
+
 /** Same rule as the API: an uncertain run with an open charge, and only after its worker can no longer hold the lease. */
 export function reconciliationState(execution: ImportedExecution, now = Date.now()): "open" | "wait" | null {
   const lease = execution.control?.lease;
