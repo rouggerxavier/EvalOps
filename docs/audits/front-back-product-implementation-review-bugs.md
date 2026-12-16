@@ -3,7 +3,7 @@
 Este documento acompanha os bugs encontrados durante o code review dos commits
 da implementação do plano `front-back-product`.
 
-Plano: [docs/implementações.md](../implementações.md)
+Plano: [docs/plans/implementacoes.md](../plans/implementacoes.md)
 Auditoria base: [front-back-product-audit-2026-05-21.md](./front-back-product-audit-2026-05-21.md)
 Branch: `feat/front-back-product-implementation`
 
@@ -337,7 +337,7 @@ Commit revisado: `ab2b1b5` - `chore(copy): renomeia/remova ações sem efeito re
 
 Status: fechado
 
-O commit atualiza `docs/implementações.md` com status final, mas marca fases com
+O commit atualiza `docs/plans/implementacoes.md` com status final, mas marca fases com
 bugs abertos como `ok` e deixa pendencias conhecidas incompletas.
 
 Evidencia:
@@ -353,7 +353,7 @@ Risco:
 - A etapa de correcao pode esquecer bugs ja identificados no review.
 
 Correção esperada:
-- Atualizar `docs/implementações.md` depois das correcoes, ou marcar as fases
+- Atualizar `docs/plans/implementacoes.md` depois das correcoes, ou marcar as fases
   afetadas como `parcial` enquanto houver bug aberto.
 - Sincronizar a lista de pendencias com este arquivo de review.
 

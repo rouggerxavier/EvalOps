@@ -5,6 +5,23 @@
 - [Python SDK and CLI](../packages/sdk-python/README.md)
 - [Continuous integration](runbooks/ci.md) and [release checklist](runbooks/release.md)
 
+## Onde fica cada documento
+
+| Pasta | Conteúdo |
+|---|---|
+| `architecture/` | Decisões de arquitetura e referências |
+| `audits/` | Auditorias e evidências datadas, com imagens em `img/` |
+| `demo/` | Demonstração com dados de exemplo |
+| `design/` | Protótipo visual de maio de 2026, sem ligação com o app |
+| `integrations/` | Integrações com outros sistemas |
+| `ops/` | Contrato e operação de cada recurso |
+| `plans/` | Planos e roadmap |
+| `runbooks/` | Passo a passo de CI, release e runner |
+| `security/` | Permissões e convites |
+| `specs/` | Especificações propostas |
+
+Na raiz de `docs/` ficam só este índice e o quickstart.
+
 ## Referências de arquitetura e operação
 
 Estado atual e proposta futura são separados. Auditorias históricas permanecem datadas; não constituem contrato atual sem confronto com código. A reorganização de 2026-05-21 faz parte do histórico, não autoriza apagar registros desta rodada.
@@ -22,11 +39,11 @@ Estado atual e proposta futura são separados. Auditorias históricas permanecem
 
 ## Implementação e operação existentes
 
-- [Quality Gate: contrato e demo](quality-gate.md).
+- [Quality Gate: contrato e demo](ops/quality-gate.md).
 - [Migrations](ops/database-migrations.md), [amostragem](ops/avaliacao-amostragem.md), [conta/senha](ops/conta-senha.md), [retenção de traces](ops/retencao-traces.md).
 - [Autorização por membership](security/r1-membership-permissions.md).
 - [Integração sintética Grankasa](integrations/grankasa.md).
-- [Ocultação de traces](ocultar-trace-2026-11-09.md).
+- [Ocultação de traces](ops/ocultar-trace.md).
 - [SDK Python](../packages/sdk-python/README.md).
 - [CI atual](runbooks/ci.md).
 - Execução controlada: [policy e registro](ops/runner-policy-registry.md), [planos e ledger](ops/execution-plans-ledger.md), [leases](ops/runner-leases.md) e [runner de fixtures](runbooks/fixture-runner.md).
@@ -38,7 +55,7 @@ Estado atual e proposta futura são separados. Auditorias históricas permanecem
 - [Auditoria front/back](audits/front-back-product-audit-2026-05-21.md), [bugs de implementação](audits/front-back-product-implementation-review-bugs.md).
 - [QA redesign](audits/redesign-qa-2026-11-08.md), [amostragem](audits/amostragem-qa-2026-11-08.md), [conta](audits/conta-senha-2026-11-09.md).
 - [QA Grankasa sintética](audits/grankasa-qa-2026-11-09.json).
-- [Planos anteriores de implementações](implementações.md).
+- [Planos anteriores de implementações](plans/implementacoes.md).
 
 ## Regras documentais
 
