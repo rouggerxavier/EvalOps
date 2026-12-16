@@ -29,6 +29,7 @@ Estado atual e proposta futura são separados. Auditorias históricas permanecem
 - [Ocultação de traces](ocultar-trace-2026-11-09.md).
 - [SDK Python](../packages/sdk-python/README.md).
 - [CI atual](runbooks/ci.md).
+- Execução controlada: [policy e registro](ops/runner-policy-registry.md), [planos e ledger](ops/execution-plans-ledger.md), [leases](ops/runner-leases.md) e [runner de fixtures](runbooks/fixture-runner.md).
 
 ## Registros históricos preservados
 

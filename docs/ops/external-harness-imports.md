@@ -1,6 +1,6 @@
 # Importação de harness externo
 
-Primeira entrega F4. Importa evidências de execução ocorrida no ambiente do consumidor. Não inicia processo, não reserva orçamento e não autoriza efeitos externos. Descoberta informa `execution_capabilities.import=true`, `dispatch=false`, `managed_sandbox=false`.
+Primeira entrega F4. Importa evidências de execução ocorrida no ambiente do consumidor. Não inicia processo, não reserva orçamento e não autoriza efeitos externos. Descoberta informa `execution_capabilities.import=true` e `managed_sandbox=false`; `dispatch` trata só de execuções controladas, não de capturas importadas.
 
 ## Fluxo
 
@@ -35,4 +35,4 @@ Write exige read das fontes, escopo write e ambiente compatível da chave. Snaps
 
 Migration 0016 adiciona executions/execution_attempts e guards de imutabilidade SQLite/PostgreSQL. Downgrade exige tabelas vazias; rollback de código preserva evidências. Não apagar capturas para permitir downgrade.
 
-Próxima entrega F4: política owner-only, runner registrado, ledger Decimal, planos selados, leases/heartbeat, cancelamento com ack, expiração após início incerto, recusa de publicação tardia e conciliação. Esses controles precisam de provas PostgreSQL/Redis e fixture de egress/interrupção antes de anunciar dispatch. Piloto real A/B com tools em fixtures continua pendente.
+Os controles de execução vieram depois: [policy e registro](runner-policy-registry.md), [planos e ledger](execution-plans-ledger.md), [leases](runner-leases.md) e [runner de fixtures](../runbooks/fixture-runner.md), com provas em PostgreSQL/Redis de interrupção e egress negado. Conciliação e piloto real A/B com tools em fixtures continuam pendentes.

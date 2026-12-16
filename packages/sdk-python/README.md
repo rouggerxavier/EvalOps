@@ -301,3 +301,7 @@ evalops result EVALUATION_ID --json
 ```
 
 `--fail-on-decision` usa exit 3 para fail e 4 para review/inconclusive; sem a opção, uma avaliação tecnicamente bem-sucedida retorna 0, mesmo sem política de qualidade. Erro técnico retorna 1; uso/contrato inválido, 2. Nunca passe credenciais como argumento.
+
+### Runner de fixtures
+
+`evalops runner-fixture RUNNER_ID --fixture FILE --evidence-dir DIR` obtém um lease, executa dois turnos com modelo e ferramentas falsos e publica o desfecho. Exige `EVALOPS_RUNNER_KEY` e não usa `EVALOPS_API_KEY` como alternativa. O harness roda em um container sem rede; nenhum provider é chamado. Veja o [runbook](https://github.com/rouggerxavier/EvalOps/blob/main/docs/runbooks/fixture-runner.md).

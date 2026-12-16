@@ -14,7 +14,7 @@ export default async function RunnersPage({ params, searchParams }: { params: Pr
   const requested = Number(query.cursor ?? 0);
   const cursor = Number.isSafeInteger(requested) && requested >= 0 && requested <= 2147483647 ? requested : 0;
   const { data, next_cursor } = await taskRead<{ next_cursor: number | null; data: { id: string; name: string; capabilities: unknown; disabled_at: string | null }[] }>(`/projects/${resolved.project_id}/runners?cursor=${cursor}`);
-  return <div className="page ops-page"><header className="ops-page-header"><div><h1>Runners externos</h1><p>Política e registro administrativos. Dispatch continua indisponível até entrega dos controles de execução.</p></div><Link href={`/o/${org}/p/${project}/evaluations/executions`}>Capturas externas</Link></header>
+  return <div className="page ops-page"><header className="ops-page-header"><div><h1>Runners externos</h1><p>Política e registro administrativos. Com política e budget habilitados, um runner registrado pode obter execuções da fila. O processo roda no seu ambiente; o EvalOps não oferece sandbox gerenciado.</p></div><Link href={`/o/${org}/p/${project}/evaluations/executions`}>Execuções</Link></header>
     <section className="card"><h2>Budget da organização</h2><p>Teto compartilhado entre os projetos desta organização.</p><PolicyForm key={`budget-${budget.version}`} org={org} project={project} version={budget.version} policy={budget.budget} organization /></section>
     <section className="card"><h2>Política do projeto</h2><PolicyForm key={policy.version} org={org} project={project} version={policy.version} policy={policy.policy} /></section>
     <section className="card"><h2>Registrar runner</h2><RegisterForm org={org} project={project} /></section>

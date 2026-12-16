@@ -1,6 +1,6 @@
 # Leases de runner e terminalização
 
-Fatia 3 do F4. O runner registrado pede trabalho, renova o lease e publica o desfecho. A API não executa código. `dispatch` e `dispatch_available` continuam false até a entrega do runtime de fixtures. Capabilities anunciam `runner_leases`/`leases_available`. Sem policy e budget habilitados não há plano, admissão nem lease.
+Fatia 3 do F4. O runner registrado pede trabalho, renova o lease e publica o desfecho. A API não executa código. Com a entrega do [runner de fixtures](../runbooks/fixture-runner.md), `dispatch` e `dispatch_available` são true enquanto a policy do projeto e o budget da organização estiverem habilitados. Capabilities anunciam `runner_leases`/`leases_available`. Sem policy e budget habilitados não há plano, admissão nem lease.
 
 ## Protocolo
 

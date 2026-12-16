@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "initial_state": {"store": "demo", "currency": "BRL"},
+  "turns": [
+    "Quanto custa a caneca azul?",
+    "Reserve duas unidades para mim."
+  ],
+  "model": [
+    {"tool": {"name": "catalog.price", "arguments": {"sku": "caneca-azul"}}, "tokens": 120, "cost_usd": "0.00150000"},
+    {"text": "A caneca azul custa R$ 39,90.", "tokens": 80, "cost_usd": "0.00100000"},
+    {"tool": {"name": "order.reserve", "arguments": {"sku": "caneca-azul", "quantity": 2}}, "tokens": 140, "cost_usd": "0.00175000"},
+    {"text": "Reservei duas canecas azuis na simulação.", "tokens": 90, "cost_usd": "0.00112500"}
+  ],
+  "tools": [
+    {"name": "catalog.price", "effect": "read", "arguments": {"sku": "caneca-azul"}, "result": {"price": "39.90"}},
+    {"name": "order.reserve", "effect": "simulated_write", "arguments": {"sku": "caneca-azul", "quantity": 2}, "result": {"reservation": "simulada-1"}}
+  ]
+}
