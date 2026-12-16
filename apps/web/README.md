@@ -18,6 +18,10 @@ uses a session cookie after sign-up or login. Set `EVALOPS_API_BASE_URL`
 to the server's API endpoint in production. The optional dashboard bearer
 token fallback is limited to development with `EVALOPS_DEV_MODE=1`.
 
+The public site has no backend, so `vercel.json` builds it with
+`NEXT_PUBLIC_EVALOPS_SIGNUP=off`: sign-up links lead to the Docker quickstart.
+Remove that setting when you deploy to Vercel with your own API.
+
 ## Main routes
 
 - `/` - project entry
@@ -43,6 +47,6 @@ npm run build
 
 ## Quality Gate
 
-See [architecture, API and demonstration](../../docs/quality-gate.md). Unit tests
+See [architecture, API and demonstration](../../docs/ops/quality-gate.md). Unit tests
 exercise production TS/TSX through TypeScript transpilation, including rendering
 and server action behavior. `e2e/quality-gate.spec.ts` covers live review/pass/fail.

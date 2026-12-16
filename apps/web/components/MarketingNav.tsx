@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { StartLink } from "./StartLink";
 import { usePathname } from "next/navigation";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -312,10 +313,7 @@ export function MarketingNav({ variant = "default" }: Props) {
           <Link className="mk-btn mk-btn--ghost" href="/login">
             Entrar
           </Link>
-          <Link className="mk-btn mk-btn--primary" href="/register">
-            Abrir dashboard
-            <ArrowRight />
-          </Link>
+          <StartLink className="mk-btn mk-btn--primary" label="Abrir dashboard"><ArrowRight /></StartLink>
         </div>
 
         <button
@@ -338,10 +336,7 @@ export function MarketingNav({ variant = "default" }: Props) {
           <Link className="mk-btn mk-btn--ghost mk-btn--block" href="/login" onClick={() => setMenuOpen(false)}>
             Entrar
           </Link>
-          <Link className="mk-btn mk-btn--primary mk-btn--block" href="/register" onClick={() => setMenuOpen(false)}>
-            Abrir dashboard
-            <ArrowRight />
-          </Link>
+          <StartLink className="mk-btn mk-btn--primary mk-btn--block" label="Abrir dashboard" onClick={() => setMenuOpen(false)}><ArrowRight /></StartLink>
         </div>
       </div>
     </header>

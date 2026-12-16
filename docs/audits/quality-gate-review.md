@@ -15,7 +15,7 @@ Nenhum bloqueador de código pendente na revisão local final. A CI usa agora o 
 
 ## Veredito
 Apto para revisão em PR de rascunho. Não é declaração de rollout em produção.
-Contratos atuais preservados; feature aditiva; decisões e limites em `docs/quality-gate.md`.
+Contratos atuais preservados; feature aditiva; decisões e limites em `docs/ops/quality-gate.md`.
 
 ## Verificação
 - 381 testes API: incluindo 43 do gate, ownership, persistência, critérios,

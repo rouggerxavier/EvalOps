@@ -19,6 +19,10 @@ type Props = {
   }>;
 };
 
+function isText(dataset: Dataset): boolean {
+  return !dataset.task_type || dataset.task_type === "text";
+}
+
 function sourceLabel(source: string): string {
   if (source === "manual") return "manual";
   if (source === "traces") return "traces";
@@ -125,7 +129,7 @@ export default async function DatasetsPage({ params, searchParams }: Props) {
                 <label className="ops-form__field">
                   <span>Dataset</span>
                   <select name="dataset_id" defaultValue={selectedDatasetId ?? ""} required>
-                    {rows.filter(({ dataset }) => dataset.task_type !== "regression").map(({ dataset }) => <option key={dataset.id} value={dataset.id}>{dataset.slug}</option>)}
+                    {rows.filter(({ dataset }) => isText(dataset)).map(({ dataset }) => <option key={dataset.id} value={dataset.id}>{dataset.slug}</option>)}
                   </select>
                 </label>
                 <label className="ops-form__field">
@@ -229,7 +233,7 @@ export default async function DatasetsPage({ params, searchParams }: Props) {
           <section className="card">
             <div className="card__header">
               <h2 className="card__title">Itens de {selectedRow?.dataset.slug ?? "Sem dados"}</h2>
-              {selectedRow && selectedRow.dataset.task_type !== "regression" ? (
+              {selectedRow && isText(selectedRow.dataset) ? (
                 canWrite ? <details className="ops-inline">
                   <summary className="btn">Adicionar item</summary>
                   <DatasetItemForm org={org} project={project} datasetId={selectedRow.dataset.id} action={addDatasetItemFromFormAction} />
@@ -241,14 +245,14 @@ export default async function DatasetsPage({ params, searchParams }: Props) {
                 {selectedItems.length >= 100 ? <p className="ops-note">A API retorna até 100 itens por consulta. Total exato: Sem dados.</p> : null}
                 <table className="t">
                   <thead>
-                    <tr><th>Nº</th><th>{selectedRow.dataset.task_type === "regression" ? "Input tabular" : "Pergunta"}</th><th>Referência esperada</th><th className="t__num">Criado</th></tr>
+                    <tr><th>Nº</th><th>{isText(selectedRow.dataset) ? "Pergunta" : "Input tabular"}</th><th>Referência esperada</th><th className="t__num">Criado</th></tr>
                   </thead>
                   <tbody>
                     {selectedItems.slice(0, 100).map((item) => (
                       <tr key={item.id}>
                         <td>{item.ord + 1}</td>
-                        <td>{selectedRow.dataset.task_type === "regression" ? JSON.stringify(item.input) : itemQuestion(item)}</td>
-                        <td>{selectedRow.dataset.task_type === "regression" ? String(item.expected_output?.value ?? "Sem referência") : expectedAnswer(item)}</td>
+                        <td>{isText(selectedRow.dataset) ? itemQuestion(item) : JSON.stringify(item.input)}</td>
+                        <td>{isText(selectedRow.dataset) ? expectedAnswer(item) : String(item.expected_output?.value ?? item.expected_output?.label ?? "Sem referência")}</td>
                         <td className="t__num">{relativePt(item.created_at)}</td>
                       </tr>
                     ))}

@@ -109,7 +109,7 @@ async def _validation_error(request: Request, exc: RequestValidationError):
             payload = await request.json()
         except Exception:
             payload = {}
-        if isinstance(payload, dict) and (payload.get("task_type") == "regression" or payload.get("kind") == "task_comparison"):
+        if isinstance(payload, dict) and (payload.get("task_type") in ("regression", "classification") or payload.get("kind") == "task_comparison"):
             return JSONResponse(status_code=422, content={"detail": "invalid_task_payload"})
     if request.url.path.startswith("/v1/") and any(part in request.url.path for part in ("task-", "prediction-sets", "model-versions", "snapshots", "service-principals", "/cases", "investigations", "/classify")):
         return JSONResponse(status_code=422, content={"detail": "invalid_task_payload"})
