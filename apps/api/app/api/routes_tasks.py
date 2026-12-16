@@ -16,6 +16,7 @@ from app.security import new_id
 router = APIRouter(prefix="/v1")
 
 
+# Depend on it with scope="function": by default FastAPI runs the commit below after sending the response.
 def task_db(request: Request, db: Session = Depends(get_db)):
     try:
         yield db
@@ -42,7 +43,7 @@ class PrincipalRequest(BaseModel):
 
 
 @router.get("/projects/{project_id}/capabilities")
-def capabilities(project_id: str, request: Request, db: Session = Depends(task_db)):
+def capabilities(project_id: str, request: Request, db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db)
     project = s.project_access(db, actor, project_id)
     if actor.user_id:
@@ -61,7 +62,7 @@ def capabilities(project_id: str, request: Request, db: Session = Depends(task_d
 
 
 @router.post("/projects/{project_id}/service-principals", status_code=201)
-def create_principal(project_id: str, payload: PrincipalRequest, request: Request, db: Session = Depends(task_db)):
+def create_principal(project_id: str, payload: PrincipalRequest, request: Request, db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db)
     s.project_access(db, actor, project_id, "admin")
     if not actor.user_id:
@@ -74,14 +75,14 @@ def create_principal(project_id: str, payload: PrincipalRequest, request: Reques
 
 
 @router.get("/projects/{project_id}/service-principals")
-def list_principals(project_id: str, request: Request, db: Session = Depends(task_db)):
+def list_principals(project_id: str, request: Request, db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db)
     s.project_access(db, actor, project_id, "admin")
     return {"data": [s.serialize(row) for row in db.query(m.ServicePrincipal).filter_by(project_id=project_id).all()]}
 
 
 @router.post("/service-principals/{principal_id}/disable")
-def disable_principal(principal_id: str, request: Request, db: Session = Depends(task_db)):
+def disable_principal(principal_id: str, request: Request, db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db)
     row = db.get(m.ServicePrincipal, principal_id)
     if not row:
@@ -93,7 +94,7 @@ def disable_principal(principal_id: str, request: Request, db: Session = Depends
     return s.serialize(row)
 
 
-def create_task_dataset(project_id: str, payload: TaskDatasetCreate, request: Request, db: Session = Depends(task_db)):
+def create_task_dataset(project_id: str, payload: TaskDatasetCreate, request: Request, db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db, "write")
     s.project_access(db, actor, project_id, "write")
     return s.serialize(s.write(db, actor, request, project_id, payload.model_dump(mode="json"),
@@ -101,7 +102,7 @@ def create_task_dataset(project_id: str, payload: TaskDatasetCreate, request: Re
 
 
 @router.post("/datasets/{dataset_id}/snapshots", status_code=201)
-def create_snapshot(dataset_id: str, payload: SnapshotRequest, request: Request, db: Session = Depends(task_db)):
+def create_snapshot(dataset_id: str, payload: SnapshotRequest, request: Request, db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db, "write")
     dataset = s.load(db, actor, "dataset", dataset_id, environment=payload.environment, permission="write")
     return s.serialize(s.write(db, actor, request, dataset.project_id, payload.model_dump(),
@@ -109,7 +110,7 @@ def create_snapshot(dataset_id: str, payload: SnapshotRequest, request: Request,
 
 
 @router.post("/projects/{project_id}/model-versions", status_code=201)
-def create_model(project_id: str, payload: ModelCreate, request: Request, db: Session = Depends(task_db)):
+def create_model(project_id: str, payload: ModelCreate, request: Request, db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db, "write")
     s.project_access(db, actor, project_id, "write")
     return s.serialize(s.write(db, actor, request, project_id, payload.model_dump(mode="json"),
@@ -117,7 +118,7 @@ def create_model(project_id: str, payload: ModelCreate, request: Request, db: Se
 
 
 @router.post("/projects/{project_id}/prediction-sets", status_code=201)
-def create_predictions(project_id: str, payload: PredictionImport, request: Request, db: Session = Depends(task_db)):
+def create_predictions(project_id: str, payload: PredictionImport, request: Request, db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db, "write")
     s.project_access(db, actor, project_id, "write")
     return s.serialize(s.write(db, actor, request, project_id, payload.model_dump(mode="json"),
@@ -125,7 +126,7 @@ def create_predictions(project_id: str, payload: PredictionImport, request: Requ
 
 
 @router.post("/projects/{project_id}/task-evaluations", status_code=201)
-def create_evaluation(project_id: str, payload: EvaluationCreate, request: Request, db: Session = Depends(task_db)):
+def create_evaluation(project_id: str, payload: EvaluationCreate, request: Request, db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db, "evaluate")
     s.project_access(db, actor, project_id, "evaluate")
     return s.serialize(s.write(db, actor, request, project_id, payload.model_dump(mode="json"),
@@ -133,22 +134,22 @@ def create_evaluation(project_id: str, payload: EvaluationCreate, request: Reque
 
 
 @router.get("/dataset-snapshots/{snapshot_id}")
-def get_snapshot(snapshot_id: str, request: Request, db: Session = Depends(task_db)):
+def get_snapshot(snapshot_id: str, request: Request, db: Session = Depends(task_db, scope="function")):
     return s.serialize(s.load(db, s.authenticate(request, db), "snapshot", snapshot_id))
 
 
 @router.get("/model-versions/{model_id}")
-def get_model(model_id: str, request: Request, db: Session = Depends(task_db)):
+def get_model(model_id: str, request: Request, db: Session = Depends(task_db, scope="function")):
     return s.serialize(s.load(db, s.authenticate(request, db), "model", model_id))
 
 
 @router.get("/prediction-sets/{set_id}")
-def get_predictions(set_id: str, request: Request, db: Session = Depends(task_db)):
+def get_predictions(set_id: str, request: Request, db: Session = Depends(task_db, scope="function")):
     return s.serialize(s.load(db, s.authenticate(request, db), "predictions", set_id))
 
 
 @router.get("/task-evaluations/{evaluation_id}")
-def get_evaluation(evaluation_id: str, request: Request, db: Session = Depends(task_db)):
+def get_evaluation(evaluation_id: str, request: Request, db: Session = Depends(task_db, scope="function")):
     row = s.load(db, s.authenticate(request, db), "evaluation", evaluation_id)
     result = s.serialize(row)
     result["snapshot_id"] = db.get(m.PredictionSet, row.prediction_set_id).snapshot_id
@@ -156,7 +157,7 @@ def get_evaluation(evaluation_id: str, request: Request, db: Session = Depends(t
 
 
 @router.get("/task-evaluations/{evaluation_id}/metrics")
-def metrics(evaluation_id: str, request: Request, db: Session = Depends(task_db)):
+def metrics(evaluation_id: str, request: Request, db: Session = Depends(task_db, scope="function")):
     row = s.load(db, s.authenticate(request, db), "evaluation", evaluation_id)
     facts = db.query(m.MetricFact).filter_by(task_evaluation_id=row.id).order_by(m.MetricFact.id).all()
     return {"data": [{**fact.content, "id": fact.id, "task_evaluation_id": row.id} for fact in facts]}
@@ -164,7 +165,7 @@ def metrics(evaluation_id: str, request: Request, db: Session = Depends(task_db)
 
 @router.get("/task-evaluations/{evaluation_id}/samples")
 def samples(evaluation_id: str, request: Request, limit: int = Query(100, ge=1, le=500),
-            cursor: int = Query(0, ge=0), order: Literal["sample_id", "absolute_error_desc"] = "sample_id", db: Session = Depends(task_db)):
+            cursor: int = Query(0, ge=0), order: Literal["sample_id", "absolute_error_desc"] = "sample_id", db: Session = Depends(task_db, scope="function")):
     row = s.load(db, s.authenticate(request, db), "evaluation", evaluation_id)
     predictions = db.get(m.PredictionSet, row.prediction_set_id)
     snapshot = db.get(m.DatasetSnapshot, predictions.snapshot_id)
@@ -187,7 +188,7 @@ def samples(evaluation_id: str, request: Request, limit: int = Query(100, ge=1, 
 
 @router.get("/dataset-snapshots/{snapshot_id}/items")
 def snapshot_items(snapshot_id: str, request: Request, limit: int = Query(100, ge=1, le=500),
-                   cursor: int = Query(0, ge=0), db: Session = Depends(task_db)):
+                   cursor: int = Query(0, ge=0), db: Session = Depends(task_db, scope="function")):
     row = s.load(db, s.authenticate(request, db), "snapshot", snapshot_id)
     items = sorted(SnapshotContent.model_validate_json(row.content).items, key=lambda item: item.sample_id)
     return {"data": [item.model_dump(mode="json") for item in items[cursor:cursor + limit]],
@@ -212,7 +213,7 @@ def visible_list(db, actor, kind, query, limit, cursor):
 
 @router.get("/projects/{project_id}/model-versions")
 def list_models(project_id: str, request: Request, limit: int = Query(100, ge=1, le=500),
-                cursor: int = Query(0, ge=0), db: Session = Depends(task_db)):
+                cursor: int = Query(0, ge=0), db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db)
     s.project_access(db, actor, project_id)
     return visible_list(db, actor, "model", db.query(m.ModelVersion).filter_by(project_id=project_id), limit, cursor)
@@ -222,7 +223,7 @@ def list_models(project_id: str, request: Request, limit: int = Query(100, ge=1,
 def list_evaluations(project_id: str, request: Request, environment: Environment | None = None,
                      status: Literal["queued", "running", "succeeded", "failed", "cancelled", "timed_out", "uncertain"] | None = None,
                      model_version: str | None = None, snapshot: str | None = None, limit: int = Query(100, ge=1, le=500),
-                     cursor: int = Query(0, ge=0), db: Session = Depends(task_db)):
+                     cursor: int = Query(0, ge=0), db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db)
     s.project_access(db, actor, project_id)
     query = db.query(m.TaskEvaluation).filter_by(project_id=project_id)
@@ -241,7 +242,7 @@ def list_evaluations(project_id: str, request: Request, environment: Environment
 
 @router.get("/datasets/{dataset_id}/snapshots")
 def list_snapshots(dataset_id: str, request: Request, limit: int = Query(100, ge=1, le=500),
-                   cursor: int = Query(0, ge=0), db: Session = Depends(task_db)):
+                   cursor: int = Query(0, ge=0), db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db)
     s.load(db, actor, "dataset", dataset_id)
     return visible_list(db, actor, "snapshot", db.query(m.DatasetSnapshot).filter_by(dataset_id=dataset_id), limit, cursor)
@@ -249,7 +250,7 @@ def list_snapshots(dataset_id: str, request: Request, limit: int = Query(100, ge
 
 @router.get("/prediction-sets/{set_id}/rows")
 def prediction_rows(set_id: str, request: Request, limit: int = Query(100, ge=1, le=500),
-                    cursor: int = Query(0, ge=0), db: Session = Depends(task_db)):
+                    cursor: int = Query(0, ge=0), db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db)
     s.load(db, actor, "predictions", set_id)
     query = db.query(m.Prediction).filter_by(set_id=set_id).order_by(m.Prediction.sample_id)
@@ -264,7 +265,7 @@ class Restriction(BaseModel):
 
 
 @router.post("/task-resources/{kind}/{resource_id}/restrict")
-def restrict(kind: str, resource_id: str, payload: Restriction, request: Request, db: Session = Depends(task_db)):
+def restrict(kind: str, resource_id: str, payload: Restriction, request: Request, db: Session = Depends(task_db, scope="function")):
     if kind not in {"dataset", "snapshot", "model"}:
         raise HTTPException(404, "not_found")
     actor = s.authenticate(request, db)
@@ -292,7 +293,7 @@ from app.deps import get_current_user
 
 @router.post("/projects/{project_id}/datasets", status_code=201)
 def create_dataset(project_id: str, payload: TaskDatasetCreate | DatasetCreate, request: Request,
-                   db: Session = Depends(task_db)):
+                   db: Session = Depends(task_db, scope="function")):
     if isinstance(payload, TaskDatasetCreate):
         return create_task_dataset(project_id, payload, request, db)
     from app.api.routes_phase5 import create_dataset as create_text_dataset
@@ -307,7 +308,7 @@ from app.schemas import ExperimentCreate
 
 @router.post("/projects/{project_id}/experiments", status_code=201)
 def create_experiment(project_id: str, payload: TaskExperimentCreate | ExperimentCreate, request: Request,
-                      db: Session = Depends(task_db)):
+                      db: Session = Depends(task_db, scope="function")):
     if not isinstance(payload, TaskExperimentCreate):
         from app.api.routes_phase5 import create_experiment as legacy
         return legacy(project_id, payload, get_current_user(request, request.headers.get("authorization"), db), db)
@@ -318,7 +319,7 @@ def create_experiment(project_id: str, payload: TaskExperimentCreate | Experimen
 
 
 @router.post("/experiments/{experiment_id}/comparisons", status_code=201)
-def create_comparison(experiment_id: str, payload: ComparisonCreate, request: Request, db: Session = Depends(task_db)):
+def create_comparison(experiment_id: str, payload: ComparisonCreate, request: Request, db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db, "evaluate")
     experiment = c.experiment(db, actor, experiment_id, "evaluate")
     run = s.write(db, actor, request, experiment.project_id, payload.model_dump(mode="json"),
@@ -328,7 +329,7 @@ def create_comparison(experiment_id: str, payload: ComparisonCreate, request: Re
 
 @router.get("/projects/{project_id}/experiments")
 def list_experiments(project_id: str, request: Request, view: str | None = None,
-                     limit: int = Query(100, ge=1, le=500), cursor: int = Query(0, ge=0), db: Session = Depends(task_db)):
+                     limit: int = Query(100, ge=1, le=500), cursor: int = Query(0, ge=0), db: Session = Depends(task_db, scope="function")):
     if view != "task_v1":
         from app.api.routes_phase5 import list_experiments as legacy
         return legacy(project_id, get_current_user(request, request.headers.get("authorization"), db), db)
@@ -339,7 +340,7 @@ def list_experiments(project_id: str, request: Request, view: str | None = None,
 
 @router.get("/experiments/{experiment_id}/runs")
 def list_runs(experiment_id: str, request: Request, view: str | None = None,
-              limit: int = Query(20, ge=1, le=100), cursor: int = Query(0, ge=0), db: Session = Depends(task_db)):
+              limit: int = Query(20, ge=1, le=100), cursor: int = Query(0, ge=0), db: Session = Depends(task_db, scope="function")):
     if view != "task_v1" and request.headers.get("x-evalops-key"):
         actor = default_task_actor(request, db)
         experiment = c.experiment(db, actor, experiment_id)
@@ -354,7 +355,7 @@ def list_runs(experiment_id: str, request: Request, view: str | None = None,
 
 
 @router.get("/experiments/{experiment_id}/runs/{run_id}")
-def get_run(experiment_id: str, run_id: str, request: Request, view: str | None = None, db: Session = Depends(task_db)):
+def get_run(experiment_id: str, run_id: str, request: Request, view: str | None = None, db: Session = Depends(task_db, scope="function")):
     if view != "task_v1" and request.headers.get("x-evalops-key"):
         actor = default_task_actor(request, db)
         c.experiment(db, actor, experiment_id)
@@ -393,7 +394,7 @@ class CaseCreate(BaseModel):
 
 
 @router.post("/datasets/{dataset_id}/cases", status_code=201)
-def create_case(dataset_id: str, payload: CaseCreate, request: Request, db: Session = Depends(task_db)):
+def create_case(dataset_id: str, payload: CaseCreate, request: Request, db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db, "write")
     dataset = s.load(db, actor, "dataset", dataset_id, environment=payload.environment, permission="write")
     def operation():
@@ -419,7 +420,7 @@ def create_case(dataset_id: str, payload: CaseCreate, request: Request, db: Sess
 
 
 @router.get("/datasets/{dataset_id}/items/{item_id}")
-def get_case(dataset_id: str, item_id: str, request: Request, db: Session = Depends(task_db)):
+def get_case(dataset_id: str, item_id: str, request: Request, db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db)
     dataset = s.load(db, actor, "dataset", dataset_id)
     row = s.load(db, actor, "item", item_id, project_id=dataset.project_id)
@@ -435,7 +436,7 @@ class CasePatch(BaseModel):
 
 
 @router.patch("/datasets/{dataset_id}/cases/{item_id}")
-def patch_case(dataset_id: str, item_id: str, payload: CasePatch, request: Request, db: Session = Depends(task_db)):
+def patch_case(dataset_id: str, item_id: str, payload: CasePatch, request: Request, db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db, "write")
     dataset = s.load(db, actor, "dataset", dataset_id, permission="write")
     row = s.load(db, actor, "item", item_id, project_id=dataset.project_id, permission="write")

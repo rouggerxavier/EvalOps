@@ -14,7 +14,7 @@ router = APIRouter(prefix="/v1")
 
 
 @router.post("/projects/{project_id}/investigations", status_code=201)
-def create_investigation(project_id: str, payload: InvestigationCreate, request: Request, db: Session = Depends(task_db)):
+def create_investigation(project_id: str, payload: InvestigationCreate, request: Request, db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db, "write")
     s.project_access(db, actor, project_id, "write")
     row = s.write(db, actor, request, project_id, payload.model_dump(mode="json"),
@@ -24,19 +24,19 @@ def create_investigation(project_id: str, payload: InvestigationCreate, request:
 
 @router.get("/projects/{project_id}/investigations")
 def list_investigations(project_id: str, request: Request, limit: int = Query(100, ge=1, le=500),
-                        cursor: int = Query(0, ge=0), db: Session = Depends(task_db)):
+                        cursor: int = Query(0, ge=0), db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db)
     s.project_access(db, actor, project_id)
     return visible_list(db, actor, "investigation", db.query(m.Investigation).filter_by(project_id=project_id), limit, cursor)
 
 
 @router.get("/investigations/{investigation_id}")
-def get_investigation(investigation_id: str, request: Request, db: Session = Depends(task_db)):
+def get_investigation(investigation_id: str, request: Request, db: Session = Depends(task_db, scope="function")):
     return s.serialize(s.load(db, s.authenticate(request, db), "investigation", investigation_id))
 
 
 @router.patch("/investigations/{investigation_id}")
-def patch_investigation(investigation_id: str, payload: InvestigationPatch, request: Request, db: Session = Depends(task_db)):
+def patch_investigation(investigation_id: str, payload: InvestigationPatch, request: Request, db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db, "write")
     current = s.load(db, actor, "investigation", investigation_id, permission="write")
     raw = request.headers.get("if-match", "")
@@ -49,7 +49,7 @@ def patch_investigation(investigation_id: str, payload: InvestigationPatch, requ
 
 @router.get("/investigations/{investigation_id}/revisions")
 def history(investigation_id: str, request: Request, limit: int = Query(100, ge=1, le=500),
-            cursor: int = Query(0, ge=0), db: Session = Depends(task_db)):
+            cursor: int = Query(0, ge=0), db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db)
     s.load(db, actor, "investigation", investigation_id)
     rows = db.query(m.InvestigationRevision).filter_by(investigation_id=investigation_id).order_by(m.InvestigationRevision.revision).offset(cursor).limit(limit+1).all()
@@ -59,20 +59,20 @@ def history(investigation_id: str, request: Request, limit: int = Query(100, ge=
 
 
 @router.get("/datasets/{dataset_id}")
-def dataset_detail(dataset_id: str, request: Request, db: Session = Depends(task_db)):
+def dataset_detail(dataset_id: str, request: Request, db: Session = Depends(task_db, scope="function")):
     return s.serialize(s.load(db, s.authenticate(request, db), "dataset", dataset_id))
 
 
 @router.get("/datasets/{dataset_id}/cases")
 def cases(dataset_id: str, request: Request, limit: int = Query(100, ge=1, le=500),
-          cursor: int = Query(0, ge=0), db: Session = Depends(task_db)):
+          cursor: int = Query(0, ge=0), db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db)
     s.load(db, actor, "dataset", dataset_id)
     return visible_list(db, actor, "item", db.query(m.DatasetItem).filter_by(dataset_id=dataset_id), limit, cursor)
 
 
 @router.post("/task-resources/dataset/{dataset_id}/classify")
-def classify_dataset(dataset_id: str, payload: LabelDeclaration, request: Request, db: Session = Depends(task_db)):
+def classify_dataset(dataset_id: str, payload: LabelDeclaration, request: Request, db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db)
     dataset = s.load(db, actor, "dataset", dataset_id, permission="admin")
     def operation():
@@ -98,7 +98,7 @@ def classify_dataset(dataset_id: str, payload: LabelDeclaration, request: Reques
 @router.get("/projects/{project_id}/task-traces")
 def list_trace_evidence(project_id: str, request: Request, environment: Environment | None = None,
                         limit: int = Query(50, ge=1, le=100), cursor: str | None = Query(None, max_length=512),
-                        conversation_id: str | None = Query(None, max_length=255), db: Session = Depends(task_db)):
+                        conversation_id: str | None = Query(None, max_length=255), db: Session = Depends(task_db, scope="function")):
     from app.api.routes import _decode_cursor, _encode_cursor
 
     actor = s.authenticate(request, db)
@@ -129,7 +129,7 @@ def list_trace_evidence(project_id: str, request: Request, environment: Environm
 
 
 @router.get("/task-evidence/traces/{trace_id}")
-def trace_evidence(trace_id: str, request: Request, db: Session = Depends(task_db)):
+def trace_evidence(trace_id: str, request: Request, db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db)
     row = s.load(db, actor, "trace", trace_id)
     if row.deleted_at is not None:
@@ -144,7 +144,7 @@ def trace_evidence(trace_id: str, request: Request, db: Session = Depends(task_d
 
 @router.get("/projects/{project_id}/failures")
 def failures(project_id: str, request: Request, kind: str = Query("trace", pattern="^(trace|sample)$"),
-             limit: int = Query(100, ge=1, le=500), cursor: int = Query(0, ge=0), environment: Environment | None = None, db: Session = Depends(task_db)):
+             limit: int = Query(100, ge=1, le=500), cursor: int = Query(0, ge=0), environment: Environment | None = None, db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db)
     s.project_access(db, actor, project_id)
     if kind == "sample":

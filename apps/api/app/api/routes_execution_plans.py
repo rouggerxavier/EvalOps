@@ -12,13 +12,13 @@ router = APIRouter(prefix="/v1")
 
 
 @router.get("/projects/{project_id}/organization-execution-budget")
-def get_organization_budget(project_id: str, request: Request, db: Session = Depends(task_db)):
+def get_organization_budget(project_id: str, request: Request, db: Session = Depends(task_db, scope="function")):
     project = s.project_access(db, s.authenticate(request, db), project_id, "admin")
     return budget.serialize_budget(budget.current_budget(db, project.organization_id), project.organization_id)
 
 
 @router.put("/projects/{project_id}/organization-execution-budget")
-def put_organization_budget(project_id: str, payload: budget.OrganizationBudget, request: Request, db: Session = Depends(task_db)):
+def put_organization_budget(project_id: str, payload: budget.OrganizationBudget, request: Request, db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db)
     s.project_access(db, actor, project_id, "admin")
     raw = request.headers.get("if-match", "")
@@ -28,7 +28,7 @@ def put_organization_budget(project_id: str, payload: budget.OrganizationBudget,
 
 
 @router.post("/projects/{project_id}/execution-plans", status_code=201)
-def create_plan(project_id: str, payload: plans.PlanCreate, request: Request, db: Session = Depends(task_db)):
+def create_plan(project_id: str, payload: plans.PlanCreate, request: Request, db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db, "write")
     s.project_access(db, actor, project_id, "write")
     return s.serialize(s.write(db, actor, request, project_id, payload.model_dump(mode="json"),
@@ -36,19 +36,19 @@ def create_plan(project_id: str, payload: plans.PlanCreate, request: Request, db
 
 
 @router.get("/projects/{project_id}/execution-plans")
-def list_plans(project_id: str, request: Request, limit: int = Query(100, ge=1, le=500), cursor: int = Query(0, ge=0), db: Session = Depends(task_db)):
+def list_plans(project_id: str, request: Request, limit: int = Query(100, ge=1, le=500), cursor: int = Query(0, ge=0), db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db)
     s.project_access(db, actor, project_id)
     return visible_list(db, actor, "plan", db.query(m.ExecutionPlan).filter_by(project_id=project_id), limit, cursor)
 
 
 @router.get("/execution-plans/{plan_id}")
-def get_plan(plan_id: str, request: Request, db: Session = Depends(task_db)):
+def get_plan(plan_id: str, request: Request, db: Session = Depends(task_db, scope="function")):
     return s.serialize(s.load(db, s.authenticate(request, db), "plan", plan_id))
 
 
 @router.post("/projects/{project_id}/executions", status_code=202)
-def create_execution(project_id: str, payload: plans.ExecutionCreate, request: Request, db: Session = Depends(task_db)):
+def create_execution(project_id: str, payload: plans.ExecutionCreate, request: Request, db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db, "evaluate")
     s.project_access(db, actor, project_id, "evaluate")
     s.project_access(db, actor, project_id, "write")
@@ -57,12 +57,12 @@ def create_execution(project_id: str, payload: plans.ExecutionCreate, request: R
 
 
 @router.post("/executions/{execution_id}/cancel")
-def cancel_execution(execution_id: str, request: Request, db: Session = Depends(task_db)):
+def cancel_execution(execution_id: str, request: Request, db: Session = Depends(task_db, scope="function")):
     return plans.cancel_execution(db, s.authenticate(request, db, "evaluate"), execution_id, request)
 
 
 @router.get("/executions/{execution_id}/budget")
-def execution_budget(execution_id: str, request: Request, db: Session = Depends(task_db)):
+def execution_budget(execution_id: str, request: Request, db: Session = Depends(task_db, scope="function")):
     s.load(db, s.authenticate(request, db), "execution", execution_id)
     reservation = db.get(m.ExecutionReservation, execution_id)
     if reservation is None:
