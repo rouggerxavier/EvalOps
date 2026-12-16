@@ -8,7 +8,7 @@ import { SamplingSettings } from "@/components/project/SamplingSettings";
 import { QualityGateForm } from "@/components/project/QualityGateForm";
 import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
 import { Copyable } from "@/components/ui/Copyable";
-import { createProjectAction, patchProjectAction } from "@/lib/actions/index";
+import { createProjectAction, patchProjectAction } from "@/lib/actions";
 import {
   getQualityGateConfig,
   getSamplingConfig,
@@ -23,7 +23,7 @@ import {
   resolveProject,
 } from "@/lib/api";
 import { safeErrorMessage } from "@/lib/safe-error";
-import type { Member, OrgSubscription, OrgUsage, Project } from "@/lib/types/index";
+import type { Member, OrgSubscription, OrgUsage, Project } from "@/lib/types";
 
 type Props = {
   params: Promise<{ org: string; project: string }>;

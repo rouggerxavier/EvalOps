@@ -1,4 +1,4 @@
-import type { TraceDetailResponse, TraceSpan } from "./types/index";
+import type { TraceDetailResponse, TraceSpan } from "./types";
 
 // Recommended RAG span names from docs/08-tracing-and-events-spec.md §9.3.
 // Any application following the convention is supported; nothing here is

@@ -1,4 +1,4 @@
-import type { EvaluationRun, Trace } from "./types/index";
+import type { EvaluationRun, Trace } from "./types";
 
 const RAG_LIST_METADATA_KEYS = [
   "pipeline_version",

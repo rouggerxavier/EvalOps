@@ -15,7 +15,7 @@ for (const [query, expected] of [["environment=", "all"], ["environment=prod", "
       "next/headers": headers,
       "next/link": link,
       "next/navigation": { usePathname: () => `${base}/traces/trace`, useSearchParams: () => searchParams },
-      "@/lib/actions/index": {}, "@/lib/actions/auth-actions": {},
+      "@/lib/actions": {}, "@/lib/actions/auth-actions": {},
       "@/components/ui/NotificationsBell": { NotificationsBell: () => null },
       "@/components/ui/WorkspaceSwitcher": { WorkspaceSwitcher: () => null },
     };
@@ -67,7 +67,7 @@ test("all environments survives opening a trace, its tabs, returning and opening
     total_tokens_in: 0, total_tokens_out: 0, tags: {}, metadata: {} };
   const overrides = {
     "next/headers": headers, "next/link": link,
-    "@/lib/actions/index": {},
+    "@/lib/actions": {},
     "@/lib/api": { hasAuthToken: async () => true, resolveProject: async () => ({ project_id: "project" }),
       getTraces: async () => ({ data: [trace], next_cursor: null }), getTrace: async () => ({ trace, spans: [], feedback: [], flags: [] }),
       getRubrics: async () => ({ data: [] }), getTraceEvaluations: async () => ({ data: [] }) },

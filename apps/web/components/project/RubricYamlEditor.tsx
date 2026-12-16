@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { judgeStatusText, setJudgeModel } from "@/lib/cli-judge.mjs";
-import type { CliJudgeOption } from "@/lib/types/index";
+import type { CliJudgeOption } from "@/lib/types";
 
 type Props = {
   label: string;

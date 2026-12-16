@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getSession } from "../auth";
 import { getInvitations, membershipRequest } from "../api";
-import type { InvitationAcceptance, InvitationList, Project } from "../types/index";
+import type { InvitationAcceptance, InvitationList, Project } from "../types";
 
 export type MembershipState = { error?: string; success?: string; leave?: boolean; acceptance?: InvitationAcceptance; href?: string; invitations?: InvitationList };
 

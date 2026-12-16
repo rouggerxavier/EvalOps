@@ -16,7 +16,7 @@ import {
   resolveProject,
 } from "@/lib/api";
 import { getActiveEnvironment } from "@/lib/active-env";
-import type { RubricReport, Trace } from "@/lib/types/index";
+import type { RubricReport, Trace } from "@/lib/types";
 
 import { EvaluateHeaderButton, OverviewMobileFilters, WindowSelect } from "./overview-actions";
 

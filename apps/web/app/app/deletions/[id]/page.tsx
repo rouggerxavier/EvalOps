@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 
 import { membershipRequest } from "@/lib/api";
 import { getSession } from "@/lib/auth";
-import type { DeletionJob } from "@/lib/types/index";
+import type { DeletionJob } from "@/lib/types";
 import { AutoRefresh } from "./auto-refresh";
 
 export const metadata = { title: "Exclusão - EvalOps Studio" };

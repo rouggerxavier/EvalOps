@@ -3,9 +3,9 @@ import { GitBranch, HelpCircle, Plus } from "lucide-react";
 
 import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
 import { ActionForm } from "@/components/ui/ActionForm";
-import { createPromptAction, createPromptVersionAction } from "@/lib/actions/index";
+import { createPromptAction, createPromptVersionAction } from "@/lib/actions";
 import { getPromptUsage, getPromptVersions, getPrompts, hasAuthToken, resolveProject } from "@/lib/api";
-import type { Prompt, PromptUsage, PromptVersion } from "@/lib/types/index";
+import type { Prompt, PromptUsage, PromptVersion } from "@/lib/types";
 
 type Props = {
   params: Promise<{ org: string; project: string }>;

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { History, Play } from "lucide-react";
 
 import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
-import { createExperimentAction, runExperimentAction } from "@/lib/actions/index";
+import { createExperimentAction, runExperimentAction } from "@/lib/actions";
 import {
   getDatasets,
   getExperimentRun,
@@ -12,7 +12,7 @@ import {
   hasAuthToken,
   resolveProject,
 } from "@/lib/api";
-import type { Experiment, ExperimentRun } from "@/lib/types/index";
+import type { Experiment, ExperimentRun } from "@/lib/types";
 import { isText } from "@/lib/datasets";
 import { safeErrorMessage } from "@/lib/safe-error";
 

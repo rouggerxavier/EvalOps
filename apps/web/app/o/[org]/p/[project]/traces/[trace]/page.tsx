@@ -10,7 +10,7 @@ import { Copyable } from "@/components/ui/Copyable";
 import { JsonBlock } from "@/components/ui/JsonBlock";
 import { Metric } from "@/components/ui/Metric";
 import { RagPanel } from "@/components/ui/RagPanel";
-import { createTraceFeedbackAction } from "@/lib/actions/index";
+import { createTraceFeedbackAction } from "@/lib/actions";
 import {
   getRubrics,
   resolveProject,
@@ -24,7 +24,7 @@ import { formatCost, formatLatency, formatRelativeTime } from "@/lib/format";
 import { isRagTrace } from "@/lib/rag";
 import { safeErrorMessage } from "@/lib/safe-error";
 import { getTraceCauseLabel, getTraceModelLabel } from "@/lib/trace-display";
-import type { RagConsolidated } from "@/lib/types/index";
+import type { RagConsolidated } from "@/lib/types";
 
 import { EvaluationStatus, GroundingStatus, evaluationVerdict } from "../trace-status";
 import { TraceSteps } from "../trace-steps";

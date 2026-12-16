@@ -122,7 +122,7 @@ function nativeRoute({ failure, destination = "/o/org/p/project/settings?samplin
     throw failure ?? Object.assign(new Error("redirect"), { redirect: true, destination });
   };
   return { calls, ...loadTs("app/api/evaluation-sampling/route.ts", {
-    "@/lib/actions/index": { saveSamplingAction: (data) => action("save", data), retrySamplingAction: (data) => action("retry", data) },
+    "@/lib/actions": { saveSamplingAction: (data) => action("save", data), retrySamplingAction: (data) => action("retry", data) },
     "next/dist/client/components/redirect-error": { isRedirectError: (error) => error.redirect === true },
     "next/dist/client/components/redirect": { getURLFromRedirectError: (error) => error.destination },
   }) };

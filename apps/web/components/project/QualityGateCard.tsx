@@ -3,7 +3,7 @@ import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { formatCost, formatLatency } from "@/lib/format";
 import { GATE_METRICS, GATE_REASONS, GATE_STATES } from "@/lib/quality-gate";
-import type { QualityGateStatus } from "@/lib/types/index";
+import type { QualityGateStatus } from "@/lib/types";
 
 const percent = (value: number) => `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(value * 100)}%`;
 

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { loadInvitationsAction, manageMembershipAction, type MembershipState } from "@/lib/actions/membership-actions";
-import type { InvitationList, Member } from "@/lib/types/index";
+import type { InvitationList, Member } from "@/lib/types";
 import styles from "./membership-management.module.css";
 
 type Props = {

@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import type { Rubric, SamplingConfig, SamplingJob } from "@/lib/types/index";
+import type { Rubric, SamplingConfig, SamplingJob } from "@/lib/types";
 import { Card } from "../ui/Card";
 
 const STATUS: Record<string, string> = {

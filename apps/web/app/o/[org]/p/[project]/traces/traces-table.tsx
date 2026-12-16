@@ -9,13 +9,13 @@ import { Copyable } from "@/components/ui/Copyable";
 import { Modal } from "@/components/ui/Modal";
 import { ScoreCell } from "@/components/ui/ScoreCell";
 import { projectHref } from "@/components/shell/app-shell-nav";
-import { bulkFlagTracesAction } from "@/lib/actions/index";
+import { bulkFlagTracesAction } from "@/lib/actions";
 import { formatCost, formatLatency, formatRelativeTime } from "@/lib/format";
 import {
   getTraceModelLabel,
   isTraceRagCandidate,
 } from "@/lib/trace-display";
-import type { Trace } from "@/lib/types/index";
+import type { Trace } from "@/lib/types";
 import { EvaluationStatus, type EvaluationVerdict } from "./trace-status";
 
 type Props = {

@@ -1,4 +1,4 @@
-import type { QualityGateMetric, QualityGateSettings, QualityGateState } from "./types/index";
+import type { QualityGateMetric, QualityGateSettings, QualityGateState } from "./types";
 
 export const GATE_STATES: Record<QualityGateState, { label: string; variant: "ok" | "warn" | "err" }> = {
   pass: { label: "Aprovado", variant: "ok" },

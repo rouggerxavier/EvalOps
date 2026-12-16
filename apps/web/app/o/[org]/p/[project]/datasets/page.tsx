@@ -2,11 +2,11 @@ import Link from "next/link";
 import { AlertTriangle, CheckCircle2, CircleMinus } from "lucide-react";
 
 import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
-import { addDatasetItemAction, buildDatasetFromTracesAction, createDatasetAction } from "@/lib/actions/index";
+import { addDatasetItemAction, buildDatasetFromTracesAction, createDatasetAction } from "@/lib/actions";
 import { getDatasetItems, getDatasets, hasAuthToken, resolveProject } from "@/lib/api";
 import { isText } from "@/lib/datasets";
 import { safeErrorMessage } from "@/lib/safe-error";
-import type { Dataset, DatasetItem } from "@/lib/types/index";
+import type { Dataset, DatasetItem } from "@/lib/types";
 import { DatasetItemForm } from "./DatasetItemForm";
 
 type Props = {

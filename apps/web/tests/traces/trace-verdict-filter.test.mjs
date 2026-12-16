@@ -22,7 +22,7 @@ async function render(rows, searchParams = {}, next_cursor = null) {
       getProjectEvaluations: () => { throw new Error("Global evaluation history must not supply list verdicts"); },
     },
     "@/lib/active-env": { getActiveEnvironment: async () => "dev" },
-    "@/lib/actions/index": { bulkFlagTracesAction: async () => {} },
+    "@/lib/actions": { bulkFlagTracesAction: async () => {} },
     "./traces-auto-refresh": { TracesAutoRefresh: () => null },
   });
   const element = await Page({ params: Promise.resolve({ org: "org", project: "project" }), searchParams: Promise.resolve(searchParams) });

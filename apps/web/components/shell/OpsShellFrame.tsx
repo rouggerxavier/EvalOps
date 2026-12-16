@@ -9,7 +9,7 @@ import { EvoToastBridge } from "@/components/shell/EvoToastBridge";
 import { EvoToastHost } from "@/components/shell/EvoToastHost";
 import { EvoTopbar } from "@/components/shell/EvoTopbar";
 import { Sidebar } from "@/components/shell/Sidebar";
-import type { NotificationItem } from "@/lib/types/index";
+import type { NotificationItem } from "@/lib/types";
 
 type WorkspaceProject = { org: string; project: string; label: string };
 type UsageSummary = { used: number; limit: number } | null;

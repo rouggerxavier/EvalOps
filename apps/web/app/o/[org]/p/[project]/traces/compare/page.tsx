@@ -9,7 +9,7 @@ import { compareTraces, getTrace, getTraceEvaluations, getTraceRag, hasAuthToken
 import { formatCost, formatLatency, formatRelativeTime } from "@/lib/format";
 import { safeErrorMessage } from "@/lib/safe-error";
 import { isRagTrace } from "@/lib/rag";
-import type { EvaluationRun, RagConsolidated, TraceCompareResponse, TraceDetailResponse } from "@/lib/types/index";
+import type { EvaluationRun, RagConsolidated, TraceCompareResponse, TraceDetailResponse } from "@/lib/types";
 
 import { evaluationVerdict, EvaluationStatus, type EvaluationVerdict } from "../trace-status";
 import { TraceAnswer } from "../trace-answer";

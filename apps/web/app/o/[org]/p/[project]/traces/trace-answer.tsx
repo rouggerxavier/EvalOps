@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { messageText } from "@/lib/trace-display";
-import type { TraceSpan } from "@/lib/types/index";
+import type { TraceSpan } from "@/lib/types";
 
 export function getAssistantAnswer(spans: TraceSpan[]): string | null {
   for (const span of [...spans].reverse()) {

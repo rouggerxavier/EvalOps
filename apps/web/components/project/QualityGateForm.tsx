@@ -1,5 +1,5 @@
-import { saveQualityGateAction } from "@/lib/actions/index";
-import type { QualityGateConfig } from "@/lib/types/index";
+import { saveQualityGateAction } from "@/lib/actions";
+import type { QualityGateConfig } from "@/lib/types";
 import { Card } from "../ui/Card";
 
 export function QualityGateForm({ config, org, project }: { config: QualityGateConfig | null; org: string; project: string }) {

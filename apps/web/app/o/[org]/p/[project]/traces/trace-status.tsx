@@ -1,7 +1,7 @@
 import { AlertTriangle, CheckCircle2, CircleX, HelpCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-import type { EvaluationRun } from "@/lib/types/index";
+import type { EvaluationRun } from "@/lib/types";
 
 export type EvaluationVerdict = "approved" | "partial" | "rejected" | "unknown";
 

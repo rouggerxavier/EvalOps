@@ -108,7 +108,7 @@ test("gate card: missing evidence, unconfigured and API failure never show appro
 });
 
 test("gate form: rendered inputs reflect persisted values and checkbox state", () => {
-  const { QualityGateForm } = loadTs("components/project/QualityGateForm.tsx", { "@/lib/actions/index": { saveQualityGateAction: "/save" } });
+  const { QualityGateForm } = loadTs("components/project/QualityGateForm.tsx", { "@/lib/actions": { saveQualityGateAction: "/save" } });
   const config = { min_score: 0.85, max_ungrounded_rate: 0.12, max_avg_cost_usd: 0.004, max_p95_ms: 750, require_zero_critical: false, configured: true };
   const html = renderToStaticMarkup(React.createElement(QualityGateForm, { config, org: "org", project: "project" }));
   assert.match(html, /name="min_score_percent"[^>]*value="85"/);

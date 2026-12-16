@@ -7,10 +7,10 @@ import { usePathname, useSearchParams } from "next/navigation";
 
 import { getActiveNavItem, getPageTitle, projectHref } from "@/components/shell/app-shell-nav";
 import { NotificationsBell } from "@/components/ui/NotificationsBell";
-import { setEnvironmentAction } from "@/lib/actions/index";
+import { setEnvironmentAction } from "@/lib/actions";
 import { logoutAction } from "@/lib/actions/auth-actions";
 import { resolveEnvironment } from "@/lib/environment";
-import type { NotificationItem } from "@/lib/types/index";
+import type { NotificationItem } from "@/lib/types";
 
 const ENVIRONMENTS = ["all", "prod", "staging", "dev"] as const;
 

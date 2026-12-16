@@ -1,7 +1,7 @@
 import { getURLFromRedirectError } from "next/dist/client/components/redirect";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 
-import { retrySamplingAction, saveSamplingAction } from "@/lib/actions/index";
+import { retrySamplingAction, saveSamplingAction } from "@/lib/actions";
 
 export async function POST(request: Request): Promise<Response> {
   const requestURL = new URL(request.url);

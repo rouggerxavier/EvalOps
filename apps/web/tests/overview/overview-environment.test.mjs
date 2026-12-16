@@ -13,7 +13,7 @@ async function render(query = {}, { cookie = "prod", attentionError = false, emp
     "next/headers": { cookies: async () => ({ get: () => ({ value: cookie }) }) },
     "next/link": ({ children, ...props }) => React.createElement("a", props, children),
     "@/components/project/QualityGateCard": { QualityGateCard: () => null },
-    "@/lib/actions/index": {},
+    "@/lib/actions": {},
     "@/lib/api": {
       hasAuthToken: async () => true,
       resolveProject: async () => ({ project_id: "owned-project", project_name: "Project" }),

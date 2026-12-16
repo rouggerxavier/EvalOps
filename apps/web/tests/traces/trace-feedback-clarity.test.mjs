@@ -18,7 +18,7 @@ test("conversation turns have a distinct heading while existing tabs and links s
       getTraces: async () => ({ data: [trace], next_cursor: null }),
       getTraceEvaluations: async () => ({ data: [] }),
     },
-    "@/lib/actions/index": { createTraceFeedbackAction: async () => {} },
+    "@/lib/actions": { createTraceFeedbackAction: async () => {} },
     "./trace-actions": { TraceHeaderActions: () => null },
   });
   const html = renderToStaticMarkup(await Page({
@@ -41,7 +41,7 @@ test("batch form explains verdict skips and errored or partial retries beside th
       getRubricReport: async () => null,
     },
     "@/lib/active-env": { getActiveEnvironment: async () => "dev" },
-    "@/lib/actions/index": { createRubricAction: "/create", createRubricVersionAction: "/version", triggerEvaluationBatchAction: "/batch" },
+    "@/lib/actions": { createRubricAction: "/create", createRubricVersionAction: "/version", triggerEvaluationBatchAction: "/batch" },
     "@/components/project/RubricYamlEditor": { RubricYamlEditor: () => null },
     "@/components/ui/ActionForm": { ActionForm: "form" },
   });

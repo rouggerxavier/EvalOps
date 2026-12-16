@@ -109,7 +109,7 @@ test("active topbar exposes Conta while retaining logout", () => {
   const { EvoTopbar } = loadTs("components/shell/EvoTopbar.tsx", {
     "next/link": nextLink,
     "next/navigation": { usePathname: () => "/o/org/p/project", useSearchParams: () => new URLSearchParams() },
-    "@/lib/actions/index": { setEnvironmentAction: "/env" }, "@/lib/actions/auth-actions": { logoutAction: "/logout" },
+    "@/lib/actions": { setEnvironmentAction: "/env" }, "@/lib/actions/auth-actions": { logoutAction: "/logout" },
     "@/components/ui/NotificationsBell": { NotificationsBell: () => null },
   });
   const html = renderToStaticMarkup(React.createElement(EvoTopbar, { org: "org", project: "project", permissions: ["read"], orgLabel: "Org", projectLabel: "Project", initials: "AC", mobileMenuOpen: false, onMenuToggle: () => {} }));

@@ -11,7 +11,7 @@ import {
   createRubricAction,
   publishRubricAction,
   triggerEvaluationAction,
-} from "@/lib/actions/index";
+} from "@/lib/actions";
 
 export type EvaluationRowSummary = {
   rubric_id: string;

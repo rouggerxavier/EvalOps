@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { membershipRequest } from "../api";
-import type { TraceRetention, TraceRetentionPreview } from "../types/index";
+import type { TraceRetention, TraceRetentionPreview } from "../types";
 
 export type RetentionState = { error?: string; preview?: TraceRetentionPreview; saved?: TraceRetention };
 

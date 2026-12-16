@@ -1,7 +1,7 @@
 "use server";
 
 import { membershipRequest } from "../api";
-import type { DeletionJob, DeletionPreview } from "../types/index";
+import type { DeletionJob, DeletionPreview } from "../types";
 
 export type DeletionState = { error?: string; preview?: DeletionPreview; job?: DeletionJob };
 

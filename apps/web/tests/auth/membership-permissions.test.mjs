@@ -57,7 +57,7 @@ test("settings non-admin reads members without fetching administrative configura
 test("member can write trace actions, viewer keeps compare, only destructive can hide", () => {
   for (const [canWrite, canDestructive] of [[false, false], [true, false], [true, true]]) {
     const { TraceHeaderActions } = loadTs("app/o/[org]/p/[project]/traces/[trace]/trace-actions.tsx", {
-      "@/components/ui/Modal": { Modal: () => null }, "@/lib/actions/index": {},
+      "@/components/ui/Modal": { Modal: () => null }, "@/lib/actions": {},
     });
     const html = render(React.createElement(TraceHeaderActions, { org: "org", project: "project", traceId: "trace", rubrics: [], compareCandidates: [], canWrite, canDestructive }));
     assert.match(html, /Comparar/); assert.equal(html.includes("Ocultar trace"), canDestructive);
@@ -66,7 +66,7 @@ test("member can write trace actions, viewer keeps compare, only destructive can
 });
 
 test("viewer cannot mark notifications read while retaining notification content", () => {
-  const { NotificationsBell } = loadTs("components/ui/NotificationsBell.tsx", { react: { useState: () => [true, () => {}] }, "@/lib/actions/index": { markNotificationsReadAction: "/mark" } });
+  const { NotificationsBell } = loadTs("components/ui/NotificationsBell.tsx", { react: { useState: () => [true, () => {}] }, "@/lib/actions": { markNotificationsReadAction: "/mark" } });
   for (const canWrite of [false, true]) {
     const html = render(React.createElement(NotificationsBell, { canWrite, notifications: [{ id: "notice", kind: "info", title: "Nova avaliação", read_at: null }], org: "org", project: "project", projectId: "project", currentPath: "/" }));
     assert.match(html, /Nova avaliação/); assert.equal(html.includes("Marcar lidas"), canWrite);
@@ -77,7 +77,7 @@ test("viewer sees prompt content without creation affordances", async () => {
   for (const permissions of [["read"], ["read", "write"]]) {
     const { default: Page } = loadTs("app/o/[org]/p/[project]/prompts/page.tsx", {
       "@/lib/api": { hasAuthToken: async () => true, resolveProject: async () => resolved(permissions), getPrompts: async () => ({ data: [] }) },
-      "@/lib/actions/index": { createPromptAction: "/create" },
+      "@/lib/actions": { createPromptAction: "/create" },
       "@/components/ui/ActionForm": { ActionForm: "form" },
     });
     const html = render(await Page({ params, searchParams: Promise.resolve({}) }));

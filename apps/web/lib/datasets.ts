@@ -1,4 +1,4 @@
-import type { Dataset } from "./types/index";
+import type { Dataset } from "./types";
 
 /** Conversations. Regression and classification datasets have their own evaluation screens. */
 export function isText(dataset: Pick<Dataset, "task_type">): boolean {

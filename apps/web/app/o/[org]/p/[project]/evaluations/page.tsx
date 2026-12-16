@@ -17,7 +17,7 @@ import {
 } from "@/lib/api";
 import { getActiveEnvironment } from "@/lib/active-env";
 import { ignoredFieldsNotice, safeErrorMessage } from "@/lib/safe-error";
-import type { EvaluationRun, Rubric, RubricVersion } from "@/lib/types/index";
+import type { EvaluationRun, Rubric, RubricVersion } from "@/lib/types";
 
 import { EvaluationsModals, type EvaluationRowSummary } from "./evaluations-modals";
 
