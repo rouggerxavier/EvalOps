@@ -1,4 +1,4 @@
-import type { TraceSpan } from "@/lib/types";
+import type { TraceSpan } from "@/lib/types/index";
 import { formatLatency } from "@/lib/format";
 
 export function TraceSteps({

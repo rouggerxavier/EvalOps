@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { AuthRequiredPanel } from "@/components/AuthRequiredPanel";
+import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
 import { hasAuthToken, resolveProject, taskRead } from "@/lib/api";
-import type { Investigation } from "@/lib/investigation-types";
+import type { Investigation } from "@/lib/types/investigation-types";
 import { InvestigationForm } from "../InvestigationForm";
 export default async function InvestigationPage({ params }: { params: Promise<{ org: string; project: string; id: string }> }) {
   if (!(await hasAuthToken())) return <AuthRequiredPanel layout="main" />;

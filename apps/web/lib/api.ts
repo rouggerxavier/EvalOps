@@ -40,7 +40,7 @@ import type {
   TraceFlag,
   TraceListResponse,
   TraceRerunResponse,
-} from "./types";
+} from "./types/index";
 import { cache } from "react";
 
 import { getAuthToken, getSession, hasFallbackToken } from "./auth";
@@ -638,7 +638,7 @@ export async function membershipRequest<T>(path: string, method = "GET", payload
   }
   return res.status === 204 ? undefined as T : await res.json() as T;
 }
-export async function getInvitations(orgId: string, cursor?: string): Promise<import("./types").InvitationList> {
+export async function getInvitations(orgId: string, cursor?: string): Promise<import("./types/index").InvitationList> {
   const query = new URLSearchParams({ limit: "50" });
   if (cursor) query.set("cursor", cursor);
   return membershipRequest(`/organizations/${encodeURIComponent(orgId)}/invitations?${query}`);

@@ -1,16 +1,16 @@
 import Link from "next/link";
 import { Clock, Plus } from "lucide-react";
 
-import { AuthRequiredPanel } from "@/components/AuthRequiredPanel";
-import { RubricYamlEditor } from "@/components/RubricYamlEditor";
+import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
+import { RubricYamlEditor } from "@/components/project/RubricYamlEditor";
 import { AreaChart, Card, EmptyState, Metric } from "@/components/ui/index";
-import { ActionForm } from "@/components/ActionForm";
-import { createRubricAction, createRubricVersionAction, triggerEvaluationBatchAction } from "@/lib/actions";
+import { ActionForm } from "@/components/ui/ActionForm";
+import { createRubricAction, createRubricVersionAction, triggerEvaluationBatchAction } from "@/lib/actions/index";
 import { getCliJudges, getRubricReport, getRubrics, getRubricVersions, hasAuthToken, resolveProject } from "@/lib/api";
 import { getActiveEnvironment } from "@/lib/active-env";
 import { formatCost, formatPercent } from "@/lib/format";
 import { ignoredFieldsNotice, safeErrorMessage } from "@/lib/safe-error";
-import type { Rubric, RubricReport, RubricReportWindow, RubricVersion } from "@/lib/types";
+import type { Rubric, RubricReport, RubricReportWindow, RubricVersion } from "@/lib/types/index";
 
 type Props = {
   params: Promise<{ org: string; project: string }>;

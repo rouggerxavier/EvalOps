@@ -12,8 +12,8 @@ import {
   hideTraceAction,
   rerunTraceAction,
   triggerEvaluationAction,
-} from "@/lib/actions";
-import type { Rubric, Trace } from "@/lib/types";
+} from "@/lib/actions/index";
+import type { Rubric, Trace } from "@/lib/types/index";
 
 type Props = {
   canWrite: boolean;

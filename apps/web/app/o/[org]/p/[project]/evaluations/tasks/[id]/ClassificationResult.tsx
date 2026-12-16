@@ -1,6 +1,6 @@
 import Link from "next/link";
-import type { MetricFact, TaskEvaluation } from "@/lib/task-types";
-import { taskDecisionLabels } from "@/lib/task-types";
+import type { MetricFact, TaskEvaluation } from "@/lib/types/task-types";
+import { taskDecisionLabels } from "@/lib/types/task-types";
 export function ClassificationResult({ result, metrics, org, project, dataset }: { result: TaskEvaluation; metrics: MetricFact[]; org: string; project: string; dataset: string }) {
   const scalars = metrics.filter(fact => fact.value_type === "scalar");
   const matrices = metrics.filter(fact => fact.definition_id === "classification.confusion");

@@ -80,7 +80,7 @@ descartável em `127.0.0.1:15636/offline_test`. Em três terminais, o primeiro e
 outros em `apps/web`:
 
 ```sh
-E2E_RETENTION=1 EVALOPS_OFFLINE_TEST_DATABASE_URL=postgresql+psycopg://offline_test:offline_test@127.0.0.1:15636/offline_test python tests/retention_e2e_server.py
+E2E_RETENTION=1 EVALOPS_OFFLINE_TEST_DATABASE_URL=postgresql+psycopg://offline_test:offline_test@127.0.0.1:15636/offline_test python tests/traces/retention_e2e_server.py
 EVALOPS_API_BASE_URL=http://127.0.0.1:18148/v1 npm run dev -- --port 13148
 E2E_RETENTION=1 E2E_BASE_URL=http://127.0.0.1:13148 npm run test:e2e -- --workers=1 e2e/trace-retention.spec.ts e2e/deletion.spec.ts
 ```

@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { ClassificationResult } from "./ClassificationResult";
-import { AuthRequiredPanel } from "@/components/AuthRequiredPanel";
+import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
 import { hasAuthToken, resolveProject, taskRead } from "@/lib/api";
-import { taskDecisionLabels } from "@/lib/task-types";
-import type { TaskEvaluation, MetricFact } from "@/lib/task-types";
+import { taskDecisionLabels } from "@/lib/types/task-types";
+import type { TaskEvaluation, MetricFact } from "@/lib/types/task-types";
 
 export default async function TaskResultPage({ params, searchParams }: { params: Promise<{ org: string; project: string; id: string }>; searchParams: Promise<{ cursor?: string }> }) {
   if (!(await hasAuthToken())) return <AuthRequiredPanel layout="main" />;

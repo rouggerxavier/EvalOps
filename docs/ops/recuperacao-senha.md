@@ -113,9 +113,9 @@ versão após troca/reset real. Não rotacione/remova segredos de produção nes
 
 ```bash
 cd apps/api
-ACCOUNT_TEST_DATABASE_URL=postgresql+psycopg://evalops:evalops@127.0.0.1:15633/evalops_account_test RECOVERY_TEST_REDIS_URL=redis://127.0.0.1:18683/15 pytest tests/test_password_recovery.py tests/test_recovery_transport.py tests/test_change_password.py tests/test_worker_settings.py -q
+ACCOUNT_TEST_DATABASE_URL=postgresql+psycopg://evalops:evalops@127.0.0.1:15633/evalops_account_test RECOVERY_TEST_REDIS_URL=redis://127.0.0.1:18683/15 pytest tests/auth/test_password_recovery.py tests/auth/test_recovery_transport.py tests/auth/test_change_password.py tests/platform/test_worker_settings.py -q
 cd ../web
-node --test tests/recovery.test.mjs tests/account.test.mjs
+node --test tests/auth/recovery.test.mjs tests/auth/account.test.mjs
 npm test
 npx tsc --noEmit
 npm run build
@@ -131,7 +131,7 @@ em terminais separados:
 
 ```bash
 cd apps/api
-E2E_RECOVERY=1 ACCOUNT_TEST_DATABASE_URL=postgresql+psycopg://evalops:evalops@127.0.0.1:15633/evalops_account_test REDIS_URL=redis://127.0.0.1:18683/15 python tests/recovery_e2e_server.py
+E2E_RECOVERY=1 ACCOUNT_TEST_DATABASE_URL=postgresql+psycopg://evalops:evalops@127.0.0.1:15633/evalops_account_test REDIS_URL=redis://127.0.0.1:18683/15 python tests/auth/recovery_e2e_server.py
 ```
 
 ```bash

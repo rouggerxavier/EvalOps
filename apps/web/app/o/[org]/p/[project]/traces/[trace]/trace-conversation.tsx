@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/Card";
 import { JsonBlock } from "@/components/ui/JsonBlock";
 import { formatCost, formatLatency } from "@/lib/format";
 import { messageText } from "@/lib/trace-display";
-import type { TraceSpan } from "@/lib/types";
+import type { TraceSpan } from "@/lib/types/index";
 import { highlightUnsupported } from "../trace-answer";
 
 type Message = Record<string, unknown>;

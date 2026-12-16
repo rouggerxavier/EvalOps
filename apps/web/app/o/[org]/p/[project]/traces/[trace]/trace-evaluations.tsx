@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/Card";
 import { ScoreCell } from "@/components/ui/ScoreCell";
 import { formatCost, formatRelativeTime } from "@/lib/format";
 import { evaluationErrorText, runVerdict } from "@/lib/trace-display";
-import type { EvaluationRun, Rubric } from "@/lib/types";
+import type { EvaluationRun, Rubric } from "@/lib/types/index";
 
 function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];

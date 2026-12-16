@@ -167,10 +167,10 @@ excluída a ninguém, porque as memberships saíram, mas não protege uma exclus
 
 ## Provas
 
-`pytest -q tests/test_deletion.py` roda em SQLite. Com
+`pytest -q tests/organizations/test_deletion.py` roda em SQLite. Com
 `EVALOPS_OFFLINE_TEST_DATABASE_URL` em `127.0.0.1:15636/offline_test`, roda também em
-PostgreSQL 16, junto de `tests/test_deletion_concurrency.py` e
-`tests/test_deletion_migration.py`. O job `migrate-postgres` do CI executa os três. Os
+PostgreSQL 16, junto de `tests/organizations/test_deletion_concurrency.py` e
+`tests/organizations/test_deletion_migration.py`. O job `migrate-postgres` do CI executa os três. Os
 testes preenchem todas as tabelas em dois projetos e em outra organização, e comparam
 linha a linha o que não podia mudar. Uma tabela nova sem linha sintética falha até ser
 classificada como "sai" ou "fica". O E2E da tela está em

@@ -43,8 +43,8 @@ as contagens durante a consulta. Referências a arquivos não verificam sua
 existência física, e a prévia não cobre backups ou cópias de terceiros. A
 consulta da conta pode exigir varredura de colunas de atribuição sem índice.
 
-Provas locais: `pytest -q tests/test_deletion_preview.py tests/test_membership_permissions.py`.
-O CI também executa `pytest -q tests/test_deletion_preview.py -k pg_cost_periods`
+Provas locais: `pytest -q tests/organizations/test_deletion_preview.py tests/organizations/test_membership_permissions.py`.
+O CI também executa `pytest -q tests/organizations/test_deletion_preview.py -k pg_cost_periods`
 no PostgreSQL16 aprovado, com um schema descartável por caso. O teste local
 opcional aceita `DELETION_PREVIEW_TEST_DATABASE_URL` apenas em
 `127.0.0.1:15637/evalops_deletion_test`; nenhum schema preexistente é removido.

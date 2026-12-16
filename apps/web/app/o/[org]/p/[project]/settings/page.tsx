@@ -4,11 +4,11 @@ import { Deletion } from "./deletion";
 import { getSession } from "@/lib/auth";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 
-import { SamplingSettings } from "@/components/SamplingSettings";
-import { QualityGateForm } from "@/components/QualityGateForm";
-import { AuthRequiredPanel } from "@/components/AuthRequiredPanel";
+import { SamplingSettings } from "@/components/project/SamplingSettings";
+import { QualityGateForm } from "@/components/project/QualityGateForm";
+import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
 import { Copyable } from "@/components/ui/Copyable";
-import { createProjectAction, patchProjectAction } from "@/lib/actions";
+import { createProjectAction, patchProjectAction } from "@/lib/actions/index";
 import {
   getQualityGateConfig,
   getSamplingConfig,
@@ -23,7 +23,7 @@ import {
   resolveProject,
 } from "@/lib/api";
 import { safeErrorMessage } from "@/lib/safe-error";
-import type { Member, OrgSubscription, OrgUsage, Project } from "@/lib/types";
+import type { Member, OrgSubscription, OrgUsage, Project } from "@/lib/types/index";
 
 type Props = {
   params: Promise<{ org: string; project: string }>;

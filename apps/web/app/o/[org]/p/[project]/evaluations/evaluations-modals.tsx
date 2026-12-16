@@ -4,14 +4,14 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo } from "react";
 import { ArrowUp, Play, Plus } from "lucide-react";
 
-import { ActionForm } from "@/components/ActionForm";
+import { ActionForm } from "@/components/ui/ActionForm";
 import { Metric } from "@/components/ui/Metric";
 import { Modal } from "@/components/ui/Modal";
 import {
   createRubricAction,
   publishRubricAction,
   triggerEvaluationAction,
-} from "@/lib/actions";
+} from "@/lib/actions/index";
 
 export type EvaluationRowSummary = {
   rubric_id: string;

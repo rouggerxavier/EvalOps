@@ -60,7 +60,7 @@ Os testes novos protegem a matriz de papéis, isolamento de recursos e ordem de 
 
 Runner: `/Users/rougger/dev/EvalOps/.claude/worktrees/amostragem-20261108/.venv/bin/python`, `REDIS_URL=redis://127.0.0.1:16391/15`, `EVALOPS_RATE_LIMIT_BACKEND=memory`; pool ARQ fake do conftest. Comandos a partir da raiz da lane:
 
-- `PYTHONPATH=apps/api python -m pytest -q apps/api/tests/test_membership_permissions.py apps/api/tests/test_phase4_rubrics_eval.py::TestEvalAPI::test_cross_project_eval_forbidden apps/api/tests/test_phase7f_rate_limit_service.py apps/api/tests/test_phase9_auth_hardening.py`: 92 passaram (72 próprios R1).
+- `PYTHONPATH=apps/api python -m pytest -q apps/api/tests/organizations/test_membership_permissions.py apps/api/tests/evaluations/test_phase4_rubrics_eval.py::TestEvalAPI::test_cross_project_eval_forbidden apps/api/tests/platform/test_phase7f_rate_limit_service.py apps/api/tests/auth/test_phase9_auth_hardening.py`: 92 passaram (72 próprios R1).
 - `PYTHONPATH=apps/api python -m pytest -q apps/api/tests`: 720 passaram, 14 skips, 31 warnings, 74,51s; log local `/tmp/r1-full-api-20261109.log`.
 - `PYTHONPATH=packages/sdk-python python -m pytest -q packages/sdk-python/tests`: 80 passaram.
 - `git diff --check`: passou.

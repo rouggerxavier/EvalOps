@@ -2,15 +2,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Activity, AlertCircle, Copy, Flag as FlagIcon, Layers, MessageSquare, Target, Terminal } from "lucide-react";
 
-import { AuthRequiredPanel } from "@/components/AuthRequiredPanel";
-import { projectHref } from "@/components/app-shell-nav";
+import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
+import { projectHref } from "@/components/shell/app-shell-nav";
 import { Badge, StatusBadge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { Copyable } from "@/components/ui/Copyable";
 import { JsonBlock } from "@/components/ui/JsonBlock";
 import { Metric } from "@/components/ui/Metric";
 import { RagPanel } from "@/components/ui/RagPanel";
-import { createTraceFeedbackAction } from "@/lib/actions";
+import { createTraceFeedbackAction } from "@/lib/actions/index";
 import {
   getRubrics,
   resolveProject,
@@ -24,7 +24,7 @@ import { formatCost, formatLatency, formatRelativeTime } from "@/lib/format";
 import { isRagTrace } from "@/lib/rag";
 import { safeErrorMessage } from "@/lib/safe-error";
 import { getTraceCauseLabel, getTraceModelLabel } from "@/lib/trace-display";
-import type { RagConsolidated } from "@/lib/types";
+import type { RagConsolidated } from "@/lib/types/index";
 
 import { EvaluationStatus, GroundingStatus, evaluationVerdict } from "../trace-status";
 import { TraceSteps } from "../trace-steps";

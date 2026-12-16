@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AuthRequiredPanel } from "@/components/AuthRequiredPanel";
+import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
 import { hasAuthToken, resolveProject, taskRead } from "@/lib/api";
 import { PolicyForm, RegisterForm, RunnerControls } from "./ControlForms";
 export default async function RunnersPage({ params, searchParams }: { params: Promise<{ org: string; project: string }>; searchParams: Promise<{ cursor?: string }> }) {

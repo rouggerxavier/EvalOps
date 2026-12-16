@@ -8,8 +8,8 @@ import { Modal } from "@/components/ui/Modal";
 import {
   createExportAction,
   triggerEvaluationFromOverviewAction,
-} from "@/lib/actions";
-import type { Rubric, Trace } from "@/lib/types";
+} from "@/lib/actions/index";
+import type { Rubric, Trace } from "@/lib/types/index";
 
 type Context = {
   org: string;

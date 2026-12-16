@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { CheckCircle2, CircleMinus, TriangleAlert } from "lucide-react";
 
-import { AuthRequiredPanel } from "@/components/AuthRequiredPanel";
-import { createExportAction } from "@/lib/actions";
+import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
+import { createExportAction } from "@/lib/actions/index";
 import {
   getExport,
   getExportDownloadPath,
@@ -12,7 +12,7 @@ import {
 } from "@/lib/api";
 import { formatBytes, formatCount } from "@/lib/format";
 import { safeErrorMessage } from "@/lib/safe-error";
-import type { ExportJob } from "@/lib/types";
+import type { ExportJob } from "@/lib/types/index";
 
 type Props = {
   params: Promise<{ org: string; project: string }>;

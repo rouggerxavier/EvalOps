@@ -134,7 +134,7 @@ docker run -d --rm --name evalops-f4-fixture-redis --memory 64m -p 127.0.0.1:186
 cd apps/api
 EVALOPS_LEASES_TEST_DATABASE_URL=postgresql+psycopg://evalops:evalops@127.0.0.1:15639/evalops_leases_test \
 EVALOPS_FIXTURE_TEST_REDIS_URL=redis://127.0.0.1:18686/0 \
-  .venv/bin/python -m pytest -q tests/test_fixture_runtime_postgres.py
+  .venv/bin/python -m pytest -q tests/tasks/test_fixture_runtime_postgres.py
 docker stop evalops-f4-fixture-pg evalops-f4-fixture-redis
 ```
 

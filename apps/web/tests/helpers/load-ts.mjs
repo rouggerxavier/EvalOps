@@ -1,7 +1,7 @@
 // Execute production TS/TSX in node:test without maintaining a JS copy.
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, resolve } from "node:path";
+import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runInThisContext } from "node:vm";
 import ts from "typescript";
@@ -23,7 +23,9 @@ export function loadTs(relativePath, overrides = {}) {
       if (Object.hasOwn(overrides, name)) return overrides[name];
       if (name.startsWith("@/") || name.startsWith(".")) {
         const base = name.startsWith("@/") ? resolve(root, name.slice(2)) : resolve(dirname(filename), name);
-        const target = [base, `${base}.ts`, `${base}.tsx`].find((candidate) => existsSync(candidate));
+        const alias = `@/${relative(root, base)}`;
+        if (Object.hasOwn(overrides, alias)) return overrides[alias];
+        const target = [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`].find((candidate) => statSync(candidate, { throwIfNoEntry: false })?.isFile());
         if (target) return load(target);
       }
       return requireNative(name);

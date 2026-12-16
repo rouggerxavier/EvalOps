@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
-import type { CuratedCase } from "@/lib/investigation-types";
+import type { CuratedCase } from "@/lib/types/investigation-types";
 import { keepOnError } from "@/lib/keep-on-error";
 import { classifyDataset, saveCase } from "./actions";
 function Submit({ ready, label }: { ready: boolean; label: string }) {

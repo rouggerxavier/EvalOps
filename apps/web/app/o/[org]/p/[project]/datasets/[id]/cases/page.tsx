@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { AuthRequiredPanel } from "@/components/AuthRequiredPanel";
+import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
 import { hasAuthToken, resolveProject, taskRead } from "@/lib/api";
-import type { CuratedCase } from "@/lib/investigation-types";
-import type { TraceDetailResponse } from "@/lib/types";
+import type { CuratedCase } from "@/lib/types/investigation-types";
+import type { TraceDetailResponse } from "@/lib/types/index";
 import { CaseForm, ClassificationForm } from "./CaseForm";
 export default async function CasesPage({ params, searchParams }: { params: Promise<{ org: string; project: string; id: string }>; searchParams: Promise<{ item?: string; trace?: string }> }) {
   if (!(await hasAuthToken())) return <AuthRequiredPanel layout="main" />;

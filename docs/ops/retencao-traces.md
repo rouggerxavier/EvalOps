@@ -171,8 +171,8 @@ atualizada.
 
 ## Provas
 
-`pytest -q tests/test_trace_retention.py` roda em SQLite. Com
+`pytest -q tests/traces/test_trace_retention.py` roda em SQLite. Com
 `EVALOPS_OFFLINE_TEST_DATABASE_URL` em `127.0.0.1:15636/offline_test`, roda também em
-PostgreSQL 16, junto de `tests/test_trace_retention_concurrency.py` e
-`tests/test_trace_retention_migration.py`. O job `migrate-postgres` do CI executa os
+PostgreSQL 16, junto de `tests/traces/test_trace_retention_concurrency.py` e
+`tests/traces/test_trace_retention_migration.py`. O job `migrate-postgres` do CI executa os
 três. O E2E da tela está em [apps/web/e2e](../../apps/web/e2e/README.md).

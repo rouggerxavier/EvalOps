@@ -2,8 +2,8 @@
 
 import { membershipRequest } from "@/lib/api";
 import { getSession } from "@/lib/auth";
-import { logoutAction } from "@/lib/auth-actions";
-import { createWorkspaceAction } from "@/lib/workspace-actions";
+import { logoutAction } from "@/lib/actions/auth-actions";
+import { createWorkspaceAction } from "@/lib/actions/workspace-actions";
 
 export const metadata = {
   title: "Abrindo seu workspace ? EvalOps Studio",

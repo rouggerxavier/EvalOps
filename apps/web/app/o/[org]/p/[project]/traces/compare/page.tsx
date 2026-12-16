@@ -1,15 +1,15 @@
 import Link from "next/link";
 import { AlertCircle, ArrowLeftRight, GitCompareArrows } from "lucide-react";
 
-import { AuthRequiredPanel } from "@/components/AuthRequiredPanel";
-import { projectHref } from "@/components/app-shell-nav";
+import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
+import { projectHref } from "@/components/shell/app-shell-nav";
 import { Card } from "@/components/ui/Card";
 import { ScoreCell } from "@/components/ui/ScoreCell";
 import { compareTraces, getTrace, getTraceEvaluations, getTraceRag, hasAuthToken } from "@/lib/api";
 import { formatCost, formatLatency, formatRelativeTime } from "@/lib/format";
 import { safeErrorMessage } from "@/lib/safe-error";
 import { isRagTrace } from "@/lib/rag";
-import type { EvaluationRun, RagConsolidated, TraceCompareResponse, TraceDetailResponse } from "@/lib/types";
+import type { EvaluationRun, RagConsolidated, TraceCompareResponse, TraceDetailResponse } from "@/lib/types/index";
 
 import { evaluationVerdict, EvaluationStatus, type EvaluationVerdict } from "../trace-status";
 import { TraceAnswer } from "../trace-answer";

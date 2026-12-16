@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, CircleX, HelpCircle, Play, Plus, type LucideIcon } from "lucide-react";
 
-import { AuthRequiredPanel } from "@/components/AuthRequiredPanel";
+import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
 import { Copyable } from "@/components/ui/Copyable";
 import { DistBars } from "@/components/ui/DistBars";
 import { ScoreCell } from "@/components/ui/ScoreCell";
@@ -17,7 +17,7 @@ import {
 } from "@/lib/api";
 import { getActiveEnvironment } from "@/lib/active-env";
 import { ignoredFieldsNotice, safeErrorMessage } from "@/lib/safe-error";
-import type { EvaluationRun, Rubric, RubricVersion } from "@/lib/types";
+import type { EvaluationRun, Rubric, RubricVersion } from "@/lib/types/index";
 
 import { EvaluationsModals, type EvaluationRowSummary } from "./evaluations-modals";
 

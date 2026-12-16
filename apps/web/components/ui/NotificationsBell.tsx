@@ -3,8 +3,8 @@
 import { Bell } from "lucide-react";
 import { useState } from "react";
 
-import { markNotificationsReadAction } from "@/lib/actions";
-import type { NotificationItem } from "@/lib/types";
+import { markNotificationsReadAction } from "@/lib/actions/index";
+import type { NotificationItem } from "@/lib/types/index";
 
 const VALID_KINDS = new Set(["info", "warn", "err", "ok"]);
 

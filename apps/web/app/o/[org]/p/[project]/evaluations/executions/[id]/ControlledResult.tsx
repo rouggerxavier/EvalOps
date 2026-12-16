@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { taskRead } from "@/lib/api";
-import type { ExecutionBudget, ImportedExecution, Reconciliation } from "@/lib/execution-types";
+import type { ExecutionBudget, ImportedExecution, Reconciliation } from "@/lib/types/execution-types";
 import { PlanForm } from "../plans/PlanForm";
 import { executionStatus, ledgerSpend, reconciliationState, uncertaintyNotes, unreportedCosts } from "@/lib/execution-status";
 export async function ControlledResult({ result, org, project, canCancel, isOwner }: { result: ImportedExecution; org: string; project: string; canCancel: boolean; isOwner: boolean }) {

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { resolveProject, taskRead, taskWrite, taskPatch } from "@/lib/api";
 import { sanitizeApiError } from "@/lib/safe-error";
-import type { Investigation } from "@/lib/investigation-types";
+import type { Investigation } from "@/lib/types/investigation-types";
 
 export async function saveInvestigation(_previous: { error?: string }, form: FormData): Promise<{ error?: string }> {
   const org = String(form.get("org"));

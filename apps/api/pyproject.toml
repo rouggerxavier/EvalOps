@@ -38,4 +38,5 @@ dev = [
 where = ["."]
 
 [tool.pytest.ini_options]
-pythonpath = ["."]
+# Some tests reuse helpers from another folder.
+pythonpath = [".", "tests/evaluations", "tests/tasks", "tests/traces"]

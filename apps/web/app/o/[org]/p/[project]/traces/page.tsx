@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Clock, Download, GitCompareArrows, Layers, Search, X } from "lucide-react";
 
-import { AuthRequiredPanel } from "@/components/AuthRequiredPanel";
-import { projectHref } from "@/components/app-shell-nav";
+import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
+import { projectHref } from "@/components/shell/app-shell-nav";
 import { getActiveEnvironment } from "@/lib/active-env";
 import { getTraces, hasAuthToken, resolveProject } from "@/lib/api";
 

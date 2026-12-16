@@ -1,8 +1,8 @@
 import { CheckCircle2, CircleMinus } from "lucide-react";
 
-import { AuthRequiredPanel } from "@/components/AuthRequiredPanel";
-import { CopyTextButton } from "@/components/CopyTextButton";
-import { createApiKeyAction } from "@/lib/actions";
+import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
+import { CopyTextButton } from "@/components/ui/CopyTextButton";
+import { createApiKeyAction } from "@/lib/actions/index";
 import { getApiKeys, hasAuthToken, resolveProject } from "@/lib/api";
 import { consumeApiKeyFlash } from "@/lib/flash";
 import { safeErrorMessage } from "@/lib/safe-error";

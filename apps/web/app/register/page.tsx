@@ -2,9 +2,9 @@
 import { redirect } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 
-import { AuthSidePanel } from "@/components/AuthSidePanel";
-import { SIGNUP_OPEN, StartLink } from "@/components/StartLink";
-import { registerAction } from "@/lib/auth-actions";
+import { AuthSidePanel } from "@/components/auth/AuthSidePanel";
+import { SIGNUP_OPEN, StartLink } from "@/components/marketing/StartLink";
+import { registerAction } from "@/lib/actions/auth-actions";
 import { getSession } from "@/lib/auth";
 
 export const metadata = {

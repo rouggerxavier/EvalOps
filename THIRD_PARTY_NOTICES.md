@@ -5,7 +5,7 @@ The bundled Caveman developer tooling in `plugins/caveman/` and
 The imported revision was distributed under MIT. Its copyright and
 [MIT license text](plugins/caveman/LICENSE) apply to those files.
 
-The GitHub icon in `apps/web/components/GithubIcon.tsx` comes from
+The GitHub icon in `apps/web/components/marketing/GithubIcon.tsx` comes from
 [Lucide](https://github.com/lucide-icons/lucide) 0.469.0, distributed under this license:
 
 ```text

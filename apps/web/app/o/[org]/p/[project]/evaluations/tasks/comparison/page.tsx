@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { resolveProject, taskRead, hasAuthToken } from "@/lib/api";
-import { AuthRequiredPanel } from "@/components/AuthRequiredPanel";
+import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
 
 type Run = { id: string; project_id: string; decision: string; decision_reasons: string[]; policy_hash: string; policy_timing: string; n_pairs: number; manifest: { min_pairs: number; required_coverage: number; max_degradation: number };
   candidates: { evaluation_id: string; baseline_value: number | null; candidate_value: number | null; unit: string; delta: number | null; decision: string; reasons: string[] }[] };

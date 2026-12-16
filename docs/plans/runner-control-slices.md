@@ -41,7 +41,7 @@ Executar manifest selado em runner externo registrado, com autorização revalid
 ### Estado em 2026-12-15
 
 - Fatia 1: PR #51. Fatia 2: PR #52. Fatia 3: PR #54, com ajustes nos PRs #56 (guarda de DELETE) e #57 (folga de wall time).
-- Fatia 4: `evalops runner-fixture`, telas de execução e [runbook](../runbooks/fixture-runner.md). As provas pedidas estão em `apps/api/tests/test_fixture_runtime_postgres.py` e `apps/web/e2e/fixture-runtime.spec.ts`.
+- Fatia 4: `evalops runner-fixture`, telas de execução e [runbook](../runbooks/fixture-runner.md). As provas pedidas estão em `apps/api/tests/tasks/test_fixture_runtime_postgres.py` e `apps/web/e2e/fixture-runtime.spec.ts`.
 - Continuam abertos o piloto externo e os itens em "Pendente de decisão (produto)" de [leases](../ops/runner-leases.md).
 
 ## Dependencies

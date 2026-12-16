@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { deleteApiKeyAction, revokeApiKeyAction } from "@/lib/actions";
+import { deleteApiKeyAction, revokeApiKeyAction } from "@/lib/actions/index";
 
 type Props = {
   org: string;
