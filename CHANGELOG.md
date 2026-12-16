@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+### Added
+
+- Opt-in trace retention per project. Owners set the period in Settings or
+  through `/v1/projects/{id}/trace-retention`, after a preview of the impact.
+  The daily maintenance cleanup then permanently deletes older traces. It is off
+  by default. See the [retention runbook](docs/ops/retencao-traces.md).
+
+### Changed
+
+- The monthly judge budget uses UTC month bounds on every database and keeps
+  counting the known cost of evaluations deleted by trace retention.
+- `python -m app.maintenance.cleanup` has the `trace-retention` target, and
+  reports `skipped_busy`, `skipped_pending`, and `skipped_referenced`.
+
+### Upgrade notes
+
+- Migration `0024_trace_retention` adds two columns and four indexes built
+  concurrently. Upgrade every API and worker instance before enabling retention.
+
 ## 0.1.0
 
 Initial versioned release of EvalOps Studio.
