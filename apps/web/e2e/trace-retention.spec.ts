@@ -100,6 +100,26 @@ test.describe("trace retention on the real API and cleanup", () => {
     });
   }
 
+  test("repeated Escape during a save leaves the card in sync", async ({ page, request, baseURL }) => {
+    await login(page, request, "owner", baseURL!);
+    await page.goto(settings);
+    const card = page.locator("#trace-retention");
+    const dialog = page.getByRole("dialog");
+    await card.getByLabel("Apagar traces após (dias)").fill("30");
+    await card.getByRole("button", { name: "Ver impacto" }).click();
+    await expect(dialog).toBeVisible();
+    await page.route(`**${settings}`, async (route) => {
+      if (route.request().method() === "POST") await new Promise((resolve) => setTimeout(resolve, 1_500));
+      await route.continue();
+    });
+    await dialog.getByRole("button", { name: "Apagar traces antigos" }).click();
+    for (let i = 0; i < 3; i += 1) await page.keyboard.press("Escape");
+    await expect(card.getByText("Ativa: 30 dias", { exact: true })).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    await card.getByRole("button", { name: "Ver impacto" }).click();
+    await expect(dialog).toBeVisible();
+  });
+
   test("member never sees the retention card", async ({ page, request, baseURL }) => {
     await login(page, request, "member", baseURL!);
     await page.goto(settings);
