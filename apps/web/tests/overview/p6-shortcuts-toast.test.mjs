@@ -48,7 +48,7 @@ test("P6 toast bridge converts known flash params to events and strips them", ()
   assert.match(toastBridge, /"use client"/);
   assert.match(toastBridge, /useSearchParams/);
   assert.match(toastBridge, /router\.replace/);
-  for (const key of ["created", "revoked", "versioned", "feedback", "built", "items_added", "run", "error"]) {
+  for (const key of ["created", "versioned", "feedback", "built", "items_added", "run", "error"]) {
     assert.match(toastBridge, new RegExp(`key: "${key}"`));
   }
 });

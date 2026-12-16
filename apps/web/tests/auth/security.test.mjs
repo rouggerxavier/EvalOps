@@ -9,6 +9,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { loadTs } from "../helpers/load-ts.mjs";
 
 // --- mirror of lib/config.ts ------------------------------------------------
 
@@ -158,23 +159,17 @@ test("G-03: dev with dev mode but no token still blocks", () => {
   );
 });
 
-// --- G-02 (URL surface check) ----------------------------------------------
-// Full flash-cookie behaviour requires a Next.js runtime harness (Playwright)
-// which is intentionally out of scope this phase. We assert the negative
-// contract on the redirect search params produced by createApiKeyAction:
-// the key must never appear in URL params.
+// --- G-02: the secret of a new key ----------------------------------------
 
-test("G-02: redirect search params after create must not include raw key", () => {
-  const allowedParams = new Set(["created", "revoked", "error", "tab"]);
-  // params shape mirrors what actions.ts emits after createApiKeyAction success
-  const params = { created: "1" };
-  for (const k of Object.keys(params)) {
-    assert.ok(allowedParams.has(k), `unexpected redirect param: ${k}`);
-  }
-  assert.equal("key" in params, false);
-  assert.equal("prefix" in params, false);
-  assert.equal("secret" in params, false);
-  assert.equal("api_key" in params, false);
+test("G-02: a new key comes back in the action's answer, never through a redirect or a cookie", async () => {
+  const refuse = (what) => () => assert.fail(`${what} used for a new key`);
+  const load = (createApiKey) => loadTs("lib/actions/index.ts", {
+    "@/lib/api": { createApiKey }, "@/lib/auth": {}, "next/cache": { revalidatePath: () => {} },
+    "next/headers": { cookies: refuse("cookie") }, "next/navigation": { redirect: refuse("redirect") },
+  }).createApiKeyAction;
+  const form = new FormData(); form.set("name", "ingest");
+  assert.deepEqual(await load(async () => ({ key: "evk_segredo", prefix: "evk" }))(form), { key: "evk_segredo" });
+  assert.deepEqual(await load(async () => { throw new Error("API 422: {}"); })(form), { error: "Dados inválidos. Verifique os campos e tente novamente." });
 });
 
 // --- G-23: error sanitization -------------------------------------------
@@ -196,6 +191,7 @@ const SAFE_HTTP_MESSAGES = {
 const SAFE_DETAIL_MESSAGES = {
   project_slug_taken: "Este slug já está em uso nesta organização. Escolha outro.",
   organization_slug_taken: "Este slug de organização já está em uso. Escolha outro.",
+  dataset_slug_taken: "Já existe um dataset com este nome. Escolha outro.",
   api_key_not_revoked: "Revogue a chave antes de excluí-la.",
   invalid_rubric: "Rubrica inválida. Confira o YAML e tente novamente.",
   sampling_rubric_required: "Informe a rubrica e sua versão juntas.",
@@ -603,12 +599,11 @@ test("Fix-7B.7: touched pages sanitize query-driven error surfaces", () => {
   assert.match(traceDetail, /safeErrorMessage\(qp\.error/);
   assert.match(datasets, /safeErrorMessage\(qp\.error/);
   assert.match(experiments, /safeErrorMessage\(qp\.error/);
-  assert.match(keys, /safeErrorMessage\(qp\.error/);
   assert.equal(/\{qp\.error\}/.test(evaluations), false);
   assert.equal(/\{qp\.error\}/.test(traceDetail), false);
   assert.equal(/\{qp\.error\}/.test(datasets), false);
   assert.equal(/\{qp\.error\}/.test(experiments), false);
-  assert.equal(/\{qp\.error\}/.test(keys), false);
+  assert.equal(/searchParams/.test(keys), false); // this page takes no message from the address
 });
 
 // --- Phase 7E frontend polling -------------------------------------------

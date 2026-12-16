@@ -74,6 +74,16 @@
 - The dataset list returns the task type of classification datasets, so their
   snapshots can be reused. Conversation experiments reject regression and
   classification datasets with `409 experiment_requires_text_dataset`.
+- Creating an API key in the dashboard failed to open the page that shows its
+  secret, so the key could not be used. The secret now appears next to the form,
+  once. If you have a key with a lost secret, revoke it and create another.
+- Revoking or deleting an API key no longer takes a new secret off the screen
+  before it is copied.
+- Dataset, experiment, API key, export, project, and trace feedback forms also
+  keep the typed text when saving fails.
+- An offline import that stopped halfway can be corrected and sent again without
+  reloading the page. A repeated dataset name returns `409 dataset_slug_taken`
+  for every dataset type.
 
 ### Upgrade notes
 

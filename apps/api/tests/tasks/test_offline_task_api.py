@@ -415,7 +415,9 @@ def test_dataset_list_names_every_task_type():
     regression = {"slug": "prices", "task_type": "regression", "task_schema": {"target": {"name": "price", "unit": "BRL"}}, "access": {"environment": "dev"}, "items": []}
     classification = {"slug": "labels", "task_type": "classification", "task_schema": {"task_type": "classification", "label_set": ["no", "yes"], "positive_label": "yes"}, "access": {"environment": "dev"}, "items": []}
     post(f"/projects/{project}/datasets", regression, headers)
-    post(f"/projects/{project}/datasets", classification, headers)
+    first = post(f"/projects/{project}/datasets", classification, headers, key="first")
+    assert post(f"/projects/{project}/datasets", classification, headers, key="first") == first  # a retry is not a repeated name
+    assert post(f"/projects/{project}/datasets", classification, headers, expected=409) == {"detail": "dataset_slug_taken"}
     rows = client.get(f"/v1/projects/{project}/datasets", headers=headers).json()["data"]
     assert {row["slug"]: row.get("task_type") for row in rows} == {"prices": "regression", "labels": "classification"}
     assert {row["source"] for row in rows} == {"manual"}

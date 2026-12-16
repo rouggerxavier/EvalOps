@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AlertTriangle, CheckCircle2, CircleMinus } from "lucide-react";
 
 import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
+import { ActionForm } from "@/components/ui/ActionForm";
 import { addDatasetItemAction, buildDatasetFromTracesAction, createDatasetAction } from "@/lib/actions";
 import { getDatasetItems, getDatasets, hasAuthToken, resolveProject } from "@/lib/api";
 import { isText } from "@/lib/datasets";
@@ -97,14 +98,14 @@ export default async function DatasetsPage({ params, searchParams }: Props) {
   const selectedDatasetId = selectedRow?.dataset.id ?? null;
   const selectedItems = selectedRow?.items ?? [];
 
-  async function addDatasetItemFromFormAction(formData: FormData): Promise<void> {
+  async function addDatasetItemFromFormAction(previous: { error?: string }, formData: FormData): Promise<{ error?: string }> {
     "use server";
     const question = String(formData.get("question") ?? "");
     const answer = String(formData.get("expected_answer") ?? "");
     formData.set("input_json", JSON.stringify({ messages: [{ role: "user", content: question }] }));
     formData.set("expected_output_json", answer ? JSON.stringify({ assistant_message: answer }) : "");
     formData.set("metadata_json", "{}");
-    await addDatasetItemAction(formData);
+    return addDatasetItemAction(previous, formData);
   }
 
   return (
@@ -120,7 +121,7 @@ export default async function DatasetsPage({ params, searchParams }: Props) {
           {canWrite ? <details className="ops-inline">
             <summary className="btn">Construir a partir de traces</summary>
             {rows.some(({ dataset }) => isText(dataset)) ? (
-              <form action={buildDatasetFromTracesAction} className="card ops-form">
+              <ActionForm action={buildDatasetFromTracesAction} className="card ops-form">
                 <input type="hidden" name="org" value={org} />
                 <input type="hidden" name="project" value={project} />
                 <label className="ops-form__field">
@@ -152,7 +153,7 @@ export default async function DatasetsPage({ params, searchParams }: Props) {
                   Escolha um dataset existente. Os traces encontrados serão adicionados a ele.
                 </p>
                 <button type="submit" className="btn btn--primary">Construir</button>
-              </form>
+              </ActionForm>
             ) : (
               <div className="card ops-form">
                 <p className="ops-empty">Crie um dataset antes de importar traces.</p>
@@ -161,7 +162,7 @@ export default async function DatasetsPage({ params, searchParams }: Props) {
           </details> : null}
           {canWrite ? <details className="ops-inline">
             <summary className="btn btn--primary">Novo dataset</summary>
-            <form action={createDatasetAction} className="card ops-form">
+            <ActionForm action={createDatasetAction} className="card ops-form">
               <input type="hidden" name="org" value={org} />
               <input type="hidden" name="project" value={project} />
               <input type="hidden" name="project_id" value={resolved.project_id} />
@@ -171,7 +172,7 @@ export default async function DatasetsPage({ params, searchParams }: Props) {
                 <input name="slug" placeholder="support-golden-set" minLength={2} pattern="[a-z0-9\-]+" required />
               </label>
               <button type="submit" className="btn btn--primary">Criar dataset</button>
-            </form>
+            </ActionForm>
           </details> : null}
         </div>
       </header>
@@ -233,7 +234,7 @@ export default async function DatasetsPage({ params, searchParams }: Props) {
               {selectedRow && isText(selectedRow.dataset) ? (
                 canWrite ? <details className="ops-inline">
                   <summary className="btn">Adicionar item</summary>
-                  <DatasetItemForm org={org} project={project} datasetId={selectedRow.dataset.id} action={addDatasetItemFromFormAction} />
+                  <DatasetItemForm key={selectedRow.dataset.id} org={org} project={project} datasetId={selectedRow.dataset.id} action={addDatasetItemFromFormAction} />
                 </details> : null
               ) : null}
             </div>

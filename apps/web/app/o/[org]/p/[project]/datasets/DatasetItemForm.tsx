@@ -1,13 +1,16 @@
+import type { ComponentProps } from "react";
+import { ActionForm } from "@/components/ui/ActionForm";
+
 type Props = {
   org: string;
   project: string;
   datasetId: string;
-  action: (formData: FormData) => Promise<void>;
+  action: ComponentProps<typeof ActionForm>["action"];
 };
 
 export function DatasetItemForm({ org, project, datasetId, action }: Props) {
   return (
-    <form className="ops-form ops-form__grid" action={action}>
+    <ActionForm className="ops-form ops-form__grid" action={action}>
       <input type="hidden" name="org" value={org} />
       <input type="hidden" name="project" value={project} />
       <input type="hidden" name="dataset_id" value={datasetId} />
@@ -20,6 +23,6 @@ export function DatasetItemForm({ org, project, datasetId, action }: Props) {
         <input name="expected_answer" placeholder="Em Meus pedidos, antes do envio." />
       </label>
       <button type="submit" className="btn btn--primary">Adicionar</button>
-    </form>
+    </ActionForm>
   );
 }

@@ -4,6 +4,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { useState } from "react";
 import { ArrowRight, Download, GitCompare, Play } from "lucide-react";
 
+import { ActionForm } from "@/components/ui/ActionForm";
 import { Modal } from "@/components/ui/Modal";
 import {
   createExportAction,
@@ -135,7 +136,7 @@ function EvaluateForm({ ctx, onCancel }: { ctx: Context; onCancel: () => void })
 
 function ExportForm({ ctx, onCancel }: { ctx: Context; onCancel: () => void }) {
   return (
-    <form action={createExportAction}>
+    <ActionForm action={createExportAction}>
       <input type="hidden" name="org" value={ctx.org} />
       <input type="hidden" name="project" value={ctx.project} />
       <input type="hidden" name="project_id" value={ctx.projectId} />
@@ -151,7 +152,7 @@ function ExportForm({ ctx, onCancel }: { ctx: Context; onCancel: () => void }) {
           <Download size={12} /> Criar export
         </button>
       </div>
-    </form>
+    </ActionForm>
   );
 }
 

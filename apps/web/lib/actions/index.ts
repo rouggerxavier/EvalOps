@@ -5,7 +5,6 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 
-import { setApiKeyFlash } from "@/lib/flash";
 import { parseQualityGateForm } from "@/lib/quality-gate";
 import { sanitizeApiError } from "@/lib/safe-error";
 import { resolveEnvironment } from "@/lib/environment";
@@ -79,7 +78,7 @@ function traceIdsFromForm(formData: FormData): string[] {
 
 const ENV_COOKIE = "evalops_env";
 
-export async function createApiKeyAction(formData: FormData): Promise<void> {
+export async function createApiKeyAction(formData: FormData): Promise<{ key?: string; error?: string }> {
   const org = String(formData.get("org") ?? "");
   const project = String(formData.get("project") ?? "");
   const projectId = String(formData.get("project_id") ?? "");
@@ -88,58 +87,49 @@ export async function createApiKeyAction(formData: FormData): Promise<void> {
   const scopes = formData.getAll("scopes").map(String);
   const path = projectPath(org, project, "keys");
 
-  let result: { key: string; prefix: string } | null = null;
-  let errorMsg: string | null = null;
   try {
-    result = await createApiKey(projectId, {
+    const { key } = await createApiKey(projectId, {
       name,
       environment,
       scopes: scopes.length > 0 ? scopes : ["ingest", "read"],
     });
     revalidatePath(path);
+    return { key };
   } catch (error) {
-    errorMsg = messageFromActionError(error, "Failed to create API key");
-  }
-  if (result) {
-    await setApiKeyFlash({ key: result.key, prefix: result.prefix });
-    redirectWithMessage(path, { created: "1" });
-  } else {
-    redirectWithMessage(path, { error: errorMsg ?? "Failed to create API key" });
+    return { error: messageFromActionError(error, "Failed to create API key") };
   }
 }
 
-export async function revokeApiKeyAction(formData: FormData): Promise<void> {
+export async function revokeApiKeyAction(formData: FormData): Promise<{ error?: string }> {
   const org = String(formData.get("org") ?? "");
   const project = String(formData.get("project") ?? "");
   const projectId = String(formData.get("project_id") ?? "");
   const keyId = String(formData.get("key_id") ?? "");
-  const path = projectPath(org, project, "keys");
 
-  let errorMsg: string | null = null;
   try {
     await revokeApiKey(projectId, keyId);
-    revalidatePath(path);
+    // No redirect: it would take a secret that was just created, and not copied yet, off the screen.
+    revalidatePath(projectPath(org, project, "keys"));
+    return {};
   } catch (error) {
-    errorMsg = messageFromActionError(error, "Failed to revoke API key");
+    return { error: messageFromActionError(error, "Failed to revoke API key") };
   }
-  redirectWithMessage(path, errorMsg ? { error: errorMsg } : { revoked: "1" });
 }
 
-export async function deleteApiKeyAction(formData: FormData): Promise<void> {
+export async function deleteApiKeyAction(formData: FormData): Promise<{ error?: string }> {
   const org = String(formData.get("org") ?? "");
   const project = String(formData.get("project") ?? "");
   const projectId = String(formData.get("project_id") ?? "");
   const keyId = String(formData.get("key_id") ?? "");
-  const path = projectPath(org, project, "keys");
 
-  let errorMsg: string | null = null;
   try {
     await deleteApiKey(projectId, keyId);
-    revalidatePath(path);
+    // No redirect: it would take a secret that was just created, and not copied yet, off the screen.
+    revalidatePath(projectPath(org, project, "keys"));
+    return {};
   } catch (error) {
-    errorMsg = messageFromActionError(error, "Failed to delete API key");
+    return { error: messageFromActionError(error, "Failed to delete API key") };
   }
-  redirectWithMessage(path, errorMsg ? { error: errorMsg } : { deleted: "1" });
 }
 
 export async function createRubricAction(_previous: { error?: string }, formData: FormData): Promise<{ error?: string }> {
@@ -335,7 +325,7 @@ export async function createPromptVersionAction(_previous: { error?: string }, f
   redirectWithMessage(path, { versioned: "1" });
 }
 
-export async function createDatasetAction(formData: FormData): Promise<void> {
+export async function createDatasetAction(_previous: { error?: string }, formData: FormData): Promise<{ error?: string }> {
   const org = String(formData.get("org") ?? "");
   const project = String(formData.get("project") ?? "");
   const projectId = String(formData.get("project_id") ?? "");
@@ -355,10 +345,11 @@ export async function createDatasetAction(formData: FormData): Promise<void> {
   } catch (error) {
     errorMsg = messageFromActionError(error, "Failed to create dataset");
   }
-  redirectWithMessage(path, errorMsg ? { error: errorMsg } : { created: "1" });
+  if (errorMsg) return { error: errorMsg };
+  redirectWithMessage(path, { created: "1" });
 }
 
-export async function addDatasetItemAction(formData: FormData): Promise<void> {
+export async function addDatasetItemAction(_previous: { error?: string }, formData: FormData): Promise<{ error?: string }> {
   const org = String(formData.get("org") ?? "");
   const project = String(formData.get("project") ?? "");
   const datasetId = String(formData.get("dataset_id") ?? "");
@@ -382,10 +373,11 @@ export async function addDatasetItemAction(formData: FormData): Promise<void> {
   } catch (error) {
     errorMsg = messageFromActionError(error, "Failed to add dataset item");
   }
-  redirectWithMessage(path, errorMsg ? { error: errorMsg } : { items_added: "1" });
+  if (errorMsg) return { error: errorMsg };
+  redirectWithMessage(path, { items_added: "1" });
 }
 
-export async function buildDatasetFromTracesAction(formData: FormData): Promise<void> {
+export async function buildDatasetFromTracesAction(_previous: { error?: string }, formData: FormData): Promise<{ error?: string }> {
   const org = String(formData.get("org") ?? "");
   const project = String(formData.get("project") ?? "");
   const datasetId = String(formData.get("dataset_id") ?? "");
@@ -405,10 +397,11 @@ export async function buildDatasetFromTracesAction(formData: FormData): Promise<
   } catch (error) {
     errorMsg = messageFromActionError(error, "Failed to build dataset from traces");
   }
-  redirectWithMessage(path, errorMsg ? { error: errorMsg } : { built: "1" });
+  if (errorMsg) return { error: errorMsg };
+  redirectWithMessage(path, { built: "1" });
 }
 
-export async function createExperimentAction(formData: FormData): Promise<void> {
+export async function createExperimentAction(_previous: { error?: string }, formData: FormData): Promise<{ error?: string }> {
   const org = String(formData.get("org") ?? "");
   const project = String(formData.get("project") ?? "");
   const projectId = String(formData.get("project_id") ?? "");
@@ -434,7 +427,8 @@ export async function createExperimentAction(formData: FormData): Promise<void> 
   } catch (error) {
     errorMsg = messageFromActionError(error, "Failed to create experiment");
   }
-  redirectWithMessage(path, errorMsg ? { error: errorMsg } : { created: "1" });
+  if (errorMsg) return { error: errorMsg };
+  redirectWithMessage(path, { created: "1" });
 }
 
 export async function runExperimentAction(formData: FormData): Promise<void> {
@@ -458,7 +452,7 @@ export async function runExperimentAction(formData: FormData): Promise<void> {
   }
 }
 
-export async function createTraceFeedbackAction(formData: FormData): Promise<void> {
+export async function createTraceFeedbackAction(_previous: { error?: string }, formData: FormData): Promise<{ error?: string }> {
   const org = String(formData.get("org") ?? "");
   const project = String(formData.get("project") ?? "");
   const traceId = String(formData.get("trace_id") ?? "");
@@ -477,7 +471,8 @@ export async function createTraceFeedbackAction(formData: FormData): Promise<voi
   } catch (error) {
     errorMsg = messageFromActionError(error, "Failed to create feedback");
   }
-  redirectWithMessage(path, errorMsg ? { error: errorMsg } : { feedback: "1" });
+  if (errorMsg) return { error: errorMsg };
+  redirectWithMessage(path, { feedback: "1" });
 }
 
 export async function flagTraceAction(formData: FormData): Promise<void> {
@@ -600,7 +595,7 @@ export async function compareTracesAction(formData: FormData): Promise<void> {
   redirectWithMessage(comparePath, { left: leftTraceId, right: rightTraceId, ...environmentParams });
 }
 
-export async function createExportAction(formData: FormData): Promise<void> {
+export async function createExportAction(_previous: { error?: string }, formData: FormData): Promise<{ error?: string }> {
   const org = String(formData.get("org") ?? "");
   const project = String(formData.get("project") ?? "");
   const projectId = String(formData.get("project_id") ?? "");
@@ -629,12 +624,9 @@ export async function createExportAction(formData: FormData): Promise<void> {
   } catch (error) {
     errorMsg = messageFromActionError(error, "Failed to create export");
   }
-  if (result) {
-    const ids = [result.export_id, ...knownExportIds.filter((id) => id !== result.export_id)].slice(0, 20);
-    redirectWithMessage(path, { created: "1", export_id: result.export_id, ids: ids.join(",") });
-  } else {
-    redirectWithMessage(path, { error: errorMsg ?? "Failed to create export" });
-  }
+  if (!result) return { error: errorMsg ?? "Failed to create export" };
+  const ids = [result.export_id, ...knownExportIds.filter((id) => id !== result.export_id)].slice(0, 20);
+  redirectWithMessage(path, { created: "1", export_id: result.export_id, ids: ids.join(",") });
 }
 
 export async function markNotificationsReadAction(formData: FormData): Promise<void> {
@@ -681,7 +673,7 @@ export async function setEnvironmentAction(formData: FormData): Promise<void> {
   redirectWithMessage(currentPath, { environment });
 }
 
-export async function createProjectAction(formData: FormData): Promise<void> {
+export async function createProjectAction(_previous: { error?: string }, formData: FormData): Promise<{ error?: string }> {
   const org = String(formData.get("org") ?? "");
   const project = String(formData.get("project") ?? "");
   const orgId = String(formData.get("organization_id") ?? "");
@@ -690,10 +682,9 @@ export async function createProjectAction(formData: FormData): Promise<void> {
   const descriptionRaw = String(formData.get("description") ?? "");
   const description = descriptionRaw.trim() === "" ? null : descriptionRaw;
   const defaultEnvironment = String(formData.get("default_environment") ?? "prod") as "dev" | "staging" | "prod";
-  const errorPath = org && project ? `/o/${org}/p/${project}/settings` : org ? `/o/${org}` : "/";
 
   if (!orgId || !name || !slug) {
-    redirectWithMessage(errorPath, { error: "Informe organização, nome e slug do projeto." });
+    return { error: "Informe organização, nome e slug do projeto." };
   }
 
   let created: Awaited<ReturnType<typeof createProject>> | null = null;
@@ -713,10 +704,10 @@ export async function createProjectAction(formData: FormData): Promise<void> {
   if (created && org) {
     redirectWithMessage(`/o/${org}/p/${created.slug}/settings`, { created: "1" });
   }
-  redirectWithMessage(errorPath, { error: errorMsg ?? "Failed to create project" });
+  return { error: errorMsg ?? "Failed to create project" };
 }
 
-export async function patchProjectAction(formData: FormData): Promise<void> {
+export async function patchProjectAction(_previous: { error?: string }, formData: FormData): Promise<{ error?: string }> {
   const org = String(formData.get("org") ?? "");
   const project = String(formData.get("project") ?? "");
   const projectId = String(formData.get("project_id") ?? "");
@@ -738,7 +729,8 @@ export async function patchProjectAction(formData: FormData): Promise<void> {
   } catch (error) {
     errorMsg = messageFromActionError(error, "Failed to update project");
   }
-  redirectWithMessage(path, errorMsg ? { error: errorMsg } : { updated: "1" });
+  if (errorMsg) return { error: errorMsg };
+  redirectWithMessage(path, { updated: "1" });
 }
 
 

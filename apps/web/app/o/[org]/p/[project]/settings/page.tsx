@@ -8,6 +8,7 @@ import { SamplingSettings } from "@/components/project/SamplingSettings";
 import { QualityGateForm } from "@/components/project/QualityGateForm";
 import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
 import { Copyable } from "@/components/ui/Copyable";
+import { ActionForm } from "@/components/ui/ActionForm";
 import { createProjectAction, patchProjectAction } from "@/lib/actions";
 import {
   getQualityGateConfig,
@@ -161,7 +162,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
           <section className="card">
             <div className="card__header"><h2 className="card__title">Projeto</h2></div>
             {projectRecord ? (
-              <form action={patchProjectAction} className="ops-form">
+              <ActionForm action={patchProjectAction} className="ops-form">
                 <input type="hidden" name="org" value={org} />
                 <input type="hidden" name="project" value={project} />
                 <input type="hidden" name="project_id" value={projectRecord.id} />
@@ -190,7 +191,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                     <span className="t__muted">criado {relativePt(projectRecord.created_at)}</span>
                   </div>
                 </details>
-              </form>
+              </ActionForm>
             ) : (
               <p className="ops-empty">Sem dados do projeto atual.</p>
             )}
@@ -198,7 +199,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
 
           <section className="card">
             <div className="card__header"><h2 className="card__title">Novo projeto</h2></div>
-            <form action={createProjectAction} className="ops-form ops-form__grid">
+            <ActionForm action={createProjectAction} className="ops-form ops-form__grid">
               <input type="hidden" name="org" value={org} />
               <input type="hidden" name="project" value={project} />
               <input type="hidden" name="organization_id" value={resolved.org_id} />
@@ -226,7 +227,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
                 </label>
               </details>
               <button type="submit" className="btn btn--primary">Criar projeto</button>
-            </form>
+            </ActionForm>
           </section>
         </div>
 

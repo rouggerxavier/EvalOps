@@ -33,7 +33,6 @@ function actions(api = {}) {
     "next/cache": { revalidatePath: (path) => revalidated.push(path) },
     "next/navigation": { redirect: (url) => { const error = new Error(url); error.redirect = true; throw error; } },
     "next/dist/client/components/redirect-error": { isRedirectError: (error) => error.redirect === true },
-    "@/lib/flash": {},
     "@/lib/api": {
       resolveProject: async () => ({ project_id: "resolved-owned-project" }),
       putQualityGateConfig: async (...args) => { saved = args; },

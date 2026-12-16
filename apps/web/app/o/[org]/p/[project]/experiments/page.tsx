@@ -2,6 +2,7 @@ import Link from "next/link";
 import { History, Play } from "lucide-react";
 
 import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
+import { ActionForm } from "@/components/ui/ActionForm";
 import { createExperimentAction, runExperimentAction } from "@/lib/actions";
 import {
   getDatasets,
@@ -289,7 +290,7 @@ export default async function ExperimentosPage({ params, searchParams }: Props) 
         {canWrite ? <details className="ops-inline">
           <summary className="btn btn--primary">Novo experimento</summary>
           {textDatasets.length > 0 && rubricsRes.data.length > 0 ? (
-            <form action={createExperimentAction} className="card ops-form">
+            <ActionForm action={createExperimentAction} className="card ops-form">
               <input type="hidden" name="org" value={org} />
               <input type="hidden" name="project" value={project} />
               <input type="hidden" name="project_id" value={resolved.project_id} />
@@ -335,7 +336,7 @@ export default async function ExperimentosPage({ params, searchParams }: Props) 
               </label>
               <p className="ops-note">A criação exige variantes. Depois de criar, use “Rodar” na tabela.</p>
               <button type="submit" className="btn btn--primary">Criar experimento</button>
-            </form>
+            </ActionForm>
           ) : (
             <div className="card ops-form">
               <p className="ops-empty">Crie ao menos um dataset de conversas e uma rubrica antes de começar.</p>
