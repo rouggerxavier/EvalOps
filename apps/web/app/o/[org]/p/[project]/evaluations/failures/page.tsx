@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AuthRequiredPanel } from "@/components/AuthRequiredPanel";
+import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
 import { hasAuthToken, resolveProject, taskRead, getDatasets } from "@/lib/api";
 import { getActiveEnvironment } from "@/lib/active-env";
 import { isText } from "@/lib/datasets";

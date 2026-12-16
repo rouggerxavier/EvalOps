@@ -5,15 +5,15 @@ import {
   BookOpen,
 } from "lucide-react";
 
-import { EvalOpsFeatureStepper } from "@/components/EvalOpsFeatureStepper";
-import { FinalLandingCta } from "@/components/FinalLandingCta";
-import { HowItWorksPipeline } from "@/components/HowItWorksPipeline";
-import { IntegrationLogoLoop } from "@/components/IntegrationLogoLoop";
-import LightPillar from "@/components/LightPillar";
-import { MarketingFooter } from "@/components/MarketingFooter";
-import { MarketingNav } from "@/components/MarketingNav";
-import { SDKShowcase } from "@/components/SDKShowcase";
-import { StartLink } from "@/components/StartLink";
+import { EvalOpsFeatureStepper } from "@/components/marketing/EvalOpsFeatureStepper";
+import { FinalLandingCta } from "@/components/marketing/FinalLandingCta";
+import { HowItWorksPipeline } from "@/components/marketing/HowItWorksPipeline";
+import { IntegrationLogoLoop } from "@/components/marketing/IntegrationLogoLoop";
+import LightPillar from "@/components/marketing/LightPillar";
+import { MarketingFooter } from "@/components/marketing/MarketingFooter";
+import { MarketingNav } from "@/components/marketing/MarketingNav";
+import { SDKShowcase } from "@/components/marketing/SDKShowcase";
+import { StartLink } from "@/components/marketing/StartLink";
 
 const heroMockMetrics = [
   { label: "Traces", value: "14,287", trend: "+12.4% vs 24h", tone: "good", spark: "M4,38 L20,34 L36,36 L52,24 L68,28 L84,18 L100,22 L116,12" },

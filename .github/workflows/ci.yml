@@ -100,19 +100,19 @@ jobs:
       - name: Verify task migrations and PostgreSQL concurrency
         run: |
           alembic check
-          pytest -q tests/test_task_migration.py tests/test_offline_task_postgres.py tests/test_runner_leases_postgres.py
-          pytest -q tests/test_deletion_preview.py -k pg_cost_periods
-          pytest -q tests/test_trace_retention.py tests/test_trace_retention_concurrency.py tests/test_trace_retention_migration.py
-          pytest -q tests/test_deletion.py tests/test_deletion_concurrency.py tests/test_deletion_migration.py
+          pytest -q tests/tasks/test_task_migration.py tests/tasks/test_offline_task_postgres.py tests/tasks/test_runner_leases_postgres.py
+          pytest -q tests/organizations/test_deletion_preview.py -k pg_cost_periods
+          pytest -q tests/traces/test_trace_retention.py tests/traces/test_trace_retention_concurrency.py tests/traces/test_trace_retention_migration.py
+          pytest -q tests/organizations/test_deletion.py tests/organizations/test_deletion_concurrency.py tests/organizations/test_deletion_migration.py
       - name: Prove the fixture runner against PostgreSQL, Redis and a container without network
         run: |
           docker pull python:3.12-slim
-          pytest -q tests/test_fixture_runtime_postgres.py
+          pytest -q tests/tasks/test_fixture_runtime_postgres.py
       - name: Prove R2 PG16 migration, concurrency and delivery contracts
         run: >-
-          python -m pytest -q tests/test_invitation_migration.py
-          tests/test_membership_concurrency.py tests/test_organization_invitations.py
-          tests/test_membership_management.py tests/test_invitation_transport.py
+          python -m pytest -q tests/organizations/test_invitation_migration.py
+          tests/organizations/test_membership_concurrency.py tests/organizations/test_organization_invitations.py
+          tests/organizations/test_membership_management.py tests/organizations/test_invitation_transport.py
 
   test-sdk:
     runs-on: ubuntu-latest

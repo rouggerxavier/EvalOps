@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { ChangePasswordSubmit } from "@/components/ChangePasswordSubmit";
+import { ChangePasswordSubmit } from "@/components/auth/ChangePasswordSubmit";
 import { getSession } from "@/lib/auth";
-import { changePasswordAction, logoutAction } from "@/lib/auth-actions";
+import { changePasswordAction, logoutAction } from "@/lib/actions/auth-actions";
 
 export const metadata = { title: "Conta - EvalOps Studio" };
 export const dynamic = "force-dynamic";

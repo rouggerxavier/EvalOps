@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Activity, AlertCircle, ArrowRight, Clock3, Coins, RefreshCw, Target } from "lucide-react";
 
-import { QualityGateCard } from "@/components/QualityGateCard";
-import { AuthRequiredPanel } from "@/components/AuthRequiredPanel";
+import { QualityGateCard } from "@/components/project/QualityGateCard";
+import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
 import { AreaChart, Card, Metric } from "@/components/ui/index";
 import {
   getAttention,

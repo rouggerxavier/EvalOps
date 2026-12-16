@@ -95,14 +95,14 @@ pytest -q
 
 Phase-based suites:
 
-- `tests/test_quality_gate.py` (calculation, configuration, ownership, migration rollback)
-- `tests/test_phase1_identity_access.py`
-- `tests/test_phase2_tracing.py`
-- `tests/test_phase3_analytics.py`
-- `tests/test_phase4_rubrics_eval.py`
-- `tests/test_phase5_prompts_datasets_experiments.py`
-- `tests/test_phase6_feedback_export_usage.py`
-- `tests/test_phase7_e2e_mvp_flow.py`
+- `tests/evaluations/test_quality_gate.py` (calculation, configuration, ownership, migration rollback)
+- `tests/auth/test_phase1_identity_access.py`
+- `tests/traces/test_phase2_tracing.py`
+- `tests/traces/test_phase3_analytics.py`
+- `tests/evaluations/test_phase4_rubrics_eval.py`
+- `tests/evaluations/test_phase5_prompts_datasets_experiments.py`
+- `tests/traces/test_phase6_feedback_export_usage.py`
+- `tests/platform/test_phase7_e2e_mvp_flow.py`
 
 ## Release smoke
 

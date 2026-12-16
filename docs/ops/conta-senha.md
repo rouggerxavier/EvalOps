@@ -62,8 +62,8 @@ aceita apenas o Postgres 16 dedicado em `127.0.0.1:15633/evalops_account_test`.
 
 ```bash
 cd apps/api
-pytest tests/test_change_password.py -q
-ACCOUNT_TEST_DATABASE_URL=postgresql+psycopg://evalops:evalops@127.0.0.1:15633/evalops_account_test pytest tests/test_change_password.py -q
+pytest tests/auth/test_change_password.py -q
+ACCOUNT_TEST_DATABASE_URL=postgresql+psycopg://evalops:evalops@127.0.0.1:15633/evalops_account_test pytest tests/auth/test_change_password.py -q
 ```
 
 Contra o mesmo banco descartável, com `DATABASE_URL` explícita: `alembic upgrade

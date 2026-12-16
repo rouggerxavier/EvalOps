@@ -80,7 +80,7 @@ variáveis, os testes PG/Redis ficam explicitamente skipped; SQLite não os subs
 Não usar o alvo A2, Redis db0 ou dados reais.
 
 ```sh
-python -m pytest -q tests/test_organization_invitations.py tests/test_membership_management.py tests/test_membership_concurrency.py tests/test_invitation_migration.py tests/test_invitation_transport.py tests/test_membership_permissions.py tests/test_worker_settings.py tests/test_recovery_transport.py
+python -m pytest -q tests/organizations/test_organization_invitations.py tests/organizations/test_membership_management.py tests/organizations/test_membership_concurrency.py tests/organizations/test_invitation_migration.py tests/organizations/test_invitation_transport.py tests/organizations/test_membership_permissions.py tests/platform/test_worker_settings.py tests/auth/test_recovery_transport.py
 ```
 
 CI `migrate-postgres` executa roundtrip/check e as provas reais, além de upgrade.

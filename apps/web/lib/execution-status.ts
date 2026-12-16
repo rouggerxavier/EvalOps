@@ -1,4 +1,4 @@
-import type { BudgetSummary, ImportedExecution } from "./execution-types";
+import type { BudgetSummary, ImportedExecution } from "./types/execution-types";
 
 const labels: Record<string, string> = { queued: "Na fila", running: "Em execução", cancelled: "Cancelada", succeeded: "Concluída", failed: "Falhou", uncertain: "Incerta", timed_out: "Tempo esgotado" };
 

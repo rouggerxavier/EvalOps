@@ -4,9 +4,9 @@ import { Deletion } from "./deletion";
 import { getSession } from "@/lib/auth";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 
-import { SamplingSettings } from "@/components/SamplingSettings";
-import { QualityGateForm } from "@/components/QualityGateForm";
-import { AuthRequiredPanel } from "@/components/AuthRequiredPanel";
+import { SamplingSettings } from "@/components/project/SamplingSettings";
+import { QualityGateForm } from "@/components/project/QualityGateForm";
+import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
 import { Copyable } from "@/components/ui/Copyable";
 import { createProjectAction, patchProjectAction } from "@/lib/actions";
 import {

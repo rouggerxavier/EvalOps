@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CheckCircle2, CircleMinus, TriangleAlert } from "lucide-react";
 
-import { AuthRequiredPanel } from "@/components/AuthRequiredPanel";
+import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
 import { createExportAction } from "@/lib/actions";
 import {
   getExport,

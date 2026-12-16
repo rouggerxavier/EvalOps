@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { ControlledResult } from "./ControlledResult";
-import { AuthRequiredPanel } from "@/components/AuthRequiredPanel";
+import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
 import { hasAuthToken, resolveProject, taskRead } from "@/lib/api";
-import type { ImportedExecution } from "@/lib/execution-types";
+import type { ImportedExecution } from "@/lib/types/execution-types";
 export default async function ExecutionPage({ params }: { params: Promise<{ org: string; project: string; id: string }> }) {
   if (!(await hasAuthToken())) return <AuthRequiredPanel layout="main" />;
   const { org, project, id } = await params;

@@ -66,12 +66,12 @@ Arquivos prováveis:
 - `apps/web/lib/api.ts`
 - `apps/web/app/o/[org]/p/[project]/page.tsx`
 - `apps/web/app/o/[org]/p/[project]/overview-actions.tsx`
-- `apps/api/tests/test_phase3_analytics.py` ou novo teste focado.
-- `apps/web/tests/overview-p7.test.mjs`
+- `apps/api/tests/traces/test_phase3_analytics.py` ou novo teste focado.
+- `apps/web/tests/overview/overview-p7.test.mjs`
 
 Testes/comandos:
-- `pytest apps/api/tests/test_phase3_analytics.py`
-- `node apps/web/tests/overview-p7.test.mjs`
+- `pytest apps/api/tests/traces/test_phase3_analytics.py`
+- `node apps/web/tests/overview/overview-p7.test.mjs`
 - Se houver risco visual: smoke manual no overview.
 
 Definition of done:
@@ -101,12 +101,12 @@ Arquivos prováveis:
 - `apps/web/app/o/[org]/p/[project]/traces/page.tsx`
 - `apps/web/app/o/[org]/p/[project]/traces/traces-table.tsx`
 - `apps/web/lib/rag.ts`
-- `apps/api/tests/test_refactor_read_model_endpoints.py`
-- `apps/web/tests/rag.test.mjs`
+- `apps/api/tests/platform/test_refactor_read_model_endpoints.py`
+- `apps/web/tests/traces/rag.test.mjs`
 
 Testes/comandos:
-- `pytest apps/api/tests/test_refactor_read_model_endpoints.py`
-- `node apps/web/tests/rag.test.mjs`
+- `pytest apps/api/tests/platform/test_refactor_read_model_endpoints.py`
+- `node apps/web/tests/traces/rag.test.mjs`
 - Teste novo para trace orchestrator com span rápido não aparecer como chamada
   lenta.
 
@@ -132,14 +132,14 @@ Arquivos prováveis:
 - `apps/api/app/api/routes.py`
 - `apps/api/app/domain/services/api_key_service.py`
 - `apps/web/lib/api.ts`
-- `apps/web/lib/actions.ts`
+- `apps/web/lib/actions/index.ts`
 - `apps/web/app/o/[org]/p/[project]/keys/page.tsx`
-- `apps/api/tests/test_phase1_identity_access.py` ou teste novo.
-- `apps/web/tests/keys-p7.test.mjs`
+- `apps/api/tests/auth/test_phase1_identity_access.py` ou teste novo.
+- `apps/web/tests/auth/keys-p7.test.mjs`
 
 Testes/comandos:
-- `pytest apps/api/tests/test_phase1_identity_access.py`
-- `node apps/web/tests/keys-p7.test.mjs`
+- `pytest apps/api/tests/auth/test_phase1_identity_access.py`
+- `node apps/web/tests/auth/keys-p7.test.mjs`
 
 Definition of done:
 - Chave ativa exibe `Revogar`.
@@ -164,9 +164,9 @@ Escopo:
 
 Arquivos prováveis:
 - `apps/web/lib/api.ts`
-- `apps/web/lib/actions.ts`
-- `apps/web/components/Sidebar.tsx`
-- `apps/web/components/EvoTopbar.tsx`
+- `apps/web/lib/actions/index.ts`
+- `apps/web/components/shell/Sidebar.tsx`
+- `apps/web/components/shell/EvoTopbar.tsx`
 - `apps/web/components/ui/WorkspaceSwitcher.tsx`
 - `apps/web/app/o/[org]/p/[project]/settings/page.tsx`
 - `apps/web/tests/*projects*.test.mjs` ou novo teste source.
@@ -197,14 +197,14 @@ Escopo:
 - Remover status estático se não houver check real.
 
 Arquivos prováveis:
-- `apps/web/components/AppShell.tsx`
-- `apps/web/components/EvoTopbar.tsx`
+- `apps/web/components/shell/AppShell.tsx`
+- `apps/web/components/shell/EvoTopbar.tsx`
 - `apps/web/components/ui/NotificationsBell.tsx`
-- `apps/web/lib/actions.ts`
+- `apps/web/lib/actions/index.ts`
 - `apps/web/app/health/page.tsx`
 - `apps/web/app/o/[org]/p/[project]/page.tsx`
-- `apps/web/tests/overview-p7.test.mjs`
-- `apps/web/tests/p6-shortcuts-toast.test.mjs` se flash/toast mudar.
+- `apps/web/tests/overview/overview-p7.test.mjs`
+- `apps/web/tests/overview/p6-shortcuts-toast.test.mjs` se flash/toast mudar.
 
 Testes/comandos:
 - Teste source para notification form.
@@ -238,7 +238,7 @@ Arquivos prováveis:
 - `apps/api/app/models.py`
 - `apps/api/app/schemas.py`
 - `apps/api/app/domain/services/export_service.py`
-- `apps/web/lib/types.ts`
+- `apps/web/lib/types/index.ts`
 - `apps/web/app/o/[org]/p/[project]/traces/traces-table.tsx`
 - `apps/web/app/o/[org]/p/[project]/traces/[trace]/page.tsx`
 - `apps/web/app/o/[org]/p/[project]/exports/page.tsx`

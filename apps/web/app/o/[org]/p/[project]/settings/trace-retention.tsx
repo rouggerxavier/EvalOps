@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/Card";
-import { previewTraceRetentionAction, saveTraceRetentionAction, type RetentionState } from "@/lib/retention-actions";
+import { previewTraceRetentionAction, saveTraceRetentionAction, type RetentionState } from "@/lib/actions/retention-actions";
 import styles from "./membership-management.module.css";
 
 type Props = { org: string; project: string; projectId: string; currentDays: number | null };

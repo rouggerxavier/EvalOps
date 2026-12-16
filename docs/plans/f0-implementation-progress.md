@@ -39,7 +39,7 @@ Comandos:
 cd apps/api
 python -m pytest -q
 # O alvo PG dedicado é validado no teste; sem a variável, esses casos são explicitamente skipped.
-EVALOPS_OFFLINE_TEST_DATABASE_URL=postgresql+psycopg://offline_test:offline_test@127.0.0.1:15636/offline_test python -m pytest -q tests/test_task_migration.py tests/test_offline_task_postgres.py
+EVALOPS_OFFLINE_TEST_DATABASE_URL=postgresql+psycopg://offline_test:offline_test@127.0.0.1:15636/offline_test python -m pytest -q tests/tasks/test_task_migration.py tests/tasks/test_offline_task_postgres.py
 python scripts/benchmark_offline.py --api-url http://127.0.0.1:18006/v1 --runs 20
 cd ../../packages/sdk-python
 python -m pytest -q

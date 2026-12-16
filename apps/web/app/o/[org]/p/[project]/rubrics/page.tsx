@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { Clock, Plus } from "lucide-react";
 
-import { AuthRequiredPanel } from "@/components/AuthRequiredPanel";
-import { RubricYamlEditor } from "@/components/RubricYamlEditor";
+import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
+import { RubricYamlEditor } from "@/components/project/RubricYamlEditor";
 import { AreaChart, Card, EmptyState, Metric } from "@/components/ui/index";
-import { ActionForm } from "@/components/ActionForm";
+import { ActionForm } from "@/components/ui/ActionForm";
 import { createRubricAction, createRubricVersionAction, triggerEvaluationBatchAction } from "@/lib/actions";
 import { getCliJudges, getRubricReport, getRubrics, getRubricVersions, hasAuthToken, resolveProject } from "@/lib/api";
 import { getActiveEnvironment } from "@/lib/active-env";

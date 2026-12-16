@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
-import type { TaskEvaluation } from "@/lib/task-types";
+import type { TaskEvaluation } from "@/lib/types/task-types";
 import { keepOnError } from "@/lib/keep-on-error";
 import { compareRegression } from "./actions";
 

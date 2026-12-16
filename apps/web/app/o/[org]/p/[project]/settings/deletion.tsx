@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/Card";
-import { previewDeletionAction, requestDeletionAction, type DeletionState } from "@/lib/deletion-actions";
+import { previewDeletionAction, requestDeletionAction, type DeletionState } from "@/lib/actions/deletion-actions";
 import styles from "./membership-management.module.css";
 
 type Props = { scope: "project" | "organization"; targetId: string; slug: string };

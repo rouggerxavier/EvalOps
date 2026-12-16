@@ -1,5 +1,5 @@
-import { RecoveryShell } from "@/components/RecoveryShell";
-import { ResetPasswordForm } from "@/components/RecoveryForms";
+import { RecoveryShell } from "@/components/auth/RecoveryShell";
+import { ResetPasswordForm } from "@/components/auth/RecoveryForms";
 
 export const metadata = { title: "Redefinir senha - EvalOps Studio", robots: { index: false, follow: false }, referrer: "no-referrer" };
 

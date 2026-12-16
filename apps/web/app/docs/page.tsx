@@ -1,10 +1,10 @@
 import { BookOpen, Code2, FileJson } from "lucide-react";
 
 import styles from "@/app/publicMarketingPages.module.css";
-import { GithubIcon } from "@/components/GithubIcon";
-import LightPillar from "@/components/LightPillar";
-import { MarketingFooter } from "@/components/MarketingFooter";
-import { MarketingNav } from "@/components/MarketingNav";
+import { GithubIcon } from "@/components/marketing/GithubIcon";
+import LightPillar from "@/components/marketing/LightPillar";
+import { MarketingFooter } from "@/components/marketing/MarketingFooter";
+import { MarketingNav } from "@/components/marketing/MarketingNav";
 import { getApiBaseUrl } from "@/lib/config";
 
 function buildCards() {

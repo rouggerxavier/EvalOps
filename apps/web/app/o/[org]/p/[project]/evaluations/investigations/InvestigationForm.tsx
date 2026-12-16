@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
-import type { Investigation } from "@/lib/investigation-types";
+import type { Investigation } from "@/lib/types/investigation-types";
 import { keepOnError } from "@/lib/keep-on-error";
 import { saveInvestigation } from "./actions";
 function Submit({ ready }: { ready: boolean }) {

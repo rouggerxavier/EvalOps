@@ -69,8 +69,8 @@ export async function compareRegression(_previous: { error?: string }, form: For
   try {
     if (!(await getSession())) throw new Error("Autentique-se para comparar.");
     const resolved = await resolveProject(org, project);
-    const baseline = await taskRead<import("@/lib/task-types").TaskEvaluation>(`/task-evaluations/${encodeURIComponent(String(form.get("baseline")))}`);
-    const candidate = await taskRead<import("@/lib/task-types").TaskEvaluation>(`/task-evaluations/${encodeURIComponent(String(form.get("candidate")))}`);
+    const baseline = await taskRead<import("@/lib/types/task-types").TaskEvaluation>(`/task-evaluations/${encodeURIComponent(String(form.get("baseline")))}`);
+    const candidate = await taskRead<import("@/lib/types/task-types").TaskEvaluation>(`/task-evaluations/${encodeURIComponent(String(form.get("candidate")))}`);
     if (baseline.project_id !== resolved.project_id || candidate.project_id !== resolved.project_id) throw new Error("Avaliação não pertence ao projeto.");
     const left = await taskRead<{ model_version_id: string }>(`/prediction-sets/${baseline.prediction_set_id}`);
     const right = await taskRead<{ model_version_id: string }>(`/prediction-sets/${candidate.prediction_set_id}`);

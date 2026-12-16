@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { AuthRequiredPanel } from "@/components/AuthRequiredPanel";
+import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
 import { hasAuthToken, resolveProject, taskRead } from "@/lib/api";
-import type { ExecutionPlan } from "@/lib/execution-types";
+import type { ExecutionPlan } from "@/lib/types/execution-types";
 import { PlanForm } from "../PlanForm";
 export default async function PlanPage({ params }: { params: Promise<{ org: string; project: string; id: string }> }) {
   if (!(await hasAuthToken())) return <AuthRequiredPanel layout="main" />;

@@ -8,7 +8,7 @@ import { StatusBadge } from "@/components/ui/Badge";
 import { Copyable } from "@/components/ui/Copyable";
 import { Modal } from "@/components/ui/Modal";
 import { ScoreCell } from "@/components/ui/ScoreCell";
-import { projectHref } from "@/components/app-shell-nav";
+import { projectHref } from "@/components/shell/app-shell-nav";
 import { bulkFlagTracesAction } from "@/lib/actions";
 import { formatCost, formatLatency, formatRelativeTime } from "@/lib/format";
 import {

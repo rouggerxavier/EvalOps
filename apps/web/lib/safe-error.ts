@@ -1,6 +1,6 @@
 // A-12: single source of truth for turning a raw API/runtime error into
 // a safe, user-facing message. Imported by server actions
-// (lib/actions.ts) AND by page/error boundaries (Server + Client
+// (lib/actions/index.ts) AND by page/error boundaries (Server + Client
 // Components) — so this module stays free of server-action directives and of any
 // server-only imports.
 //
@@ -10,7 +10,7 @@
 // through `sanitizeApiError` / `safeErrorMessage` first.
 //
 // IMPORTANT: the logic below is mirrored in plain JS in
-// tests/security.test.mjs (the `node --test` runner has no TS loader).
+// tests/auth/security.test.mjs (the `node --test` runner has no TS loader).
 // When you change a rule here, mirror it there so that safety net
 // stays accurate.
 

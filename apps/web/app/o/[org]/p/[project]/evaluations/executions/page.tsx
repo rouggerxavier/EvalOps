@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { AuthRequiredPanel } from "@/components/AuthRequiredPanel";
+import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
 import { hasAuthToken, resolveProject, taskRead } from "@/lib/api";
-import type { ImportedExecution } from "@/lib/execution-types";
+import type { ImportedExecution } from "@/lib/types/execution-types";
 import { PlanForm } from "./plans/PlanForm";
-import type { ExecutionPlan } from "@/lib/execution-types";
+import type { ExecutionPlan } from "@/lib/types/execution-types";
 import { executionStatus, spend } from "@/lib/execution-status";
 import { ImportForm } from "./ImportForm";
 export default async function ExecutionsPage({ params }: { params: Promise<{ org: string; project: string }> }) {

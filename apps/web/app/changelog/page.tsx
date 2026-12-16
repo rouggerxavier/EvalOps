@@ -1,7 +1,7 @@
 import styles from "@/app/publicMarketingPages.module.css";
-import LightPillar from "@/components/LightPillar";
-import { MarketingFooter } from "@/components/MarketingFooter";
-import { MarketingNav } from "@/components/MarketingNav";
+import LightPillar from "@/components/marketing/LightPillar";
+import { MarketingFooter } from "@/components/marketing/MarketingFooter";
+import { MarketingNav } from "@/components/marketing/MarketingNav";
 
 const entries = [
   {

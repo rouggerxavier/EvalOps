@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { AuthRequiredPanel } from "@/components/AuthRequiredPanel";
+import { AuthRequiredPanel } from "@/components/auth/AuthRequiredPanel";
 import { hasAuthToken, resolveProject, taskRead } from "@/lib/api";
 import { getActiveEnvironment } from "@/lib/active-env";
-import { taskDecisionLabels } from "@/lib/task-types";
-import type { TaskEvaluation } from "@/lib/task-types";
+import { taskDecisionLabels } from "@/lib/types/task-types";
+import type { TaskEvaluation } from "@/lib/types/task-types";
 import { ComparisonForm } from "./ComparisonForm";
 import { RegressionForm } from "./RegressionForm";
 

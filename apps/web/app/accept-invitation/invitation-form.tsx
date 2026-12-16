@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { SIGNUP_OPEN } from "@/components/StartLink";
-import { acceptInvitationAction, type MembershipState } from "@/lib/membership-actions";
+import { SIGNUP_OPEN } from "@/components/marketing/StartLink";
+import { acceptInvitationAction, type MembershipState } from "@/lib/actions/membership-actions";
 import { takeRecoveryFragment } from "@/lib/recovery-fragment";
 
 export function AcceptInvitationForm() {
