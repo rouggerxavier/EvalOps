@@ -35,6 +35,8 @@ colorama==0.4.6 ; sys_platform == 'win32'
     # via pytest
 coverage==7.17.2
     # via pytest-cov
+execnet==2.1.2
+    # via pytest-xdist
 fastapi==0.162.0
     # via evalops-api (pyproject.toml)
 h11==0.16.0
@@ -75,6 +77,7 @@ pluggy==1.7.0
     # via
     #   pytest
     #   pytest-cov
+    #   pytest-xdist
 psycopg==3.3.8
     # via evalops-api (pyproject.toml)
 psycopg-binary==3.3.8 ; implementation_name != 'pypy'
@@ -97,7 +100,10 @@ pytest==9.2.0
     # via
     #   evalops-api (pyproject.toml)
     #   pytest-cov
+    #   pytest-xdist
 pytest-cov==7.1.0
+    # via evalops-api (pyproject.toml)
+pytest-xdist==3.9.0
     # via evalops-api (pyproject.toml)
 python-dotenv==1.2.4
     # via uvicorn

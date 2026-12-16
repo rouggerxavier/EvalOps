@@ -21,6 +21,8 @@ for (const width of [1280, 375]) {
     await context.addCookies([{ name: "evalops_session", value: session.token, url: baseURL!, httpOnly: true, sameSite: "Lax" }]);
     const base = `/o/${session.workspace.org_slug}/p/${session.workspace.project_slug}/evaluations`;
     await page.goto(`${base}/runners`);
+    // The button is enabled only after hydration; filling earlier leaves the default JSON after the typed text.
+    await expect(page.getByRole("button", { name: "Salvar budget da organização" })).toBeEnabled();
     await page.getByLabel("Budget da organização JSON").fill(JSON.stringify({ enabled: true, monthly_budget_usd: "0.01", max_parallel: 1 }));
     await page.getByRole("button", { name: "Salvar budget da organização" }).click();
     await expect(page.getByRole("heading", { name: "Budget da organização", exact: true }).locator("..").getByText("Revisão 1.", { exact: false })).toBeVisible();
