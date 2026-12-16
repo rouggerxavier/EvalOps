@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { SIGNUP_OPEN } from "@/components/StartLink";
 import { acceptInvitationAction, type MembershipState } from "@/lib/membership-actions";
 import { takeRecoveryFragment } from "@/lib/recovery-fragment";
 
@@ -45,7 +46,7 @@ export function AcceptInvitationForm() {
   return <>
     {!state.acceptance ? <>
       <p>Entre com a conta do email convidado. O acesso só será confirmado ao aceitar o convite.</p>
-      <p><Link href="/login" target="_blank" rel="noopener noreferrer">Entrar em outra aba</Link> ou <Link href="/register" target="_blank" rel="noopener noreferrer">criar conta em outra aba</Link>. Depois, volte a esta página ou reabra o link do email.</p>
+      <p><Link href="/login" target="_blank" rel="noopener noreferrer">Entrar em outra aba</Link>{SIGNUP_OPEN ? <> ou <Link href="/register" target="_blank" rel="noopener noreferrer">criar conta em outra aba</Link></> : null}. Depois, volte a esta página ou reabra o link do email.</p>
       <form onSubmit={submit}><button type="submit" className="btn btn--primary" disabled={!ready || pending} aria-busy={pending}>{pending ? "Aceitando…" : "Aceitar convite"}</button></form>
     </> : <div role="status">
       <p>Convite processado para {state.acceptance.organization_slug}. Papel: {state.acceptance.role}.</p>

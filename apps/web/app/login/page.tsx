@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 
 import { AuthSidePanel } from "@/components/AuthSidePanel";
+import { StartLink } from "@/components/StartLink";
 import { loginAction } from "@/lib/auth-actions";
 import { getSession } from "@/lib/auth";
 
@@ -78,7 +79,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
             </form>
 
             <p className="auth-foot">
-              Ainda não tem workspace? <Link href="/register">Crie um</Link>
+              Ainda não tem workspace? <StartLink label="Crie um" />
             </p>
           </div>
         </section>

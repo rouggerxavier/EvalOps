@@ -163,3 +163,12 @@ test("how it works describes only features that exist", () => {
   const pipeline = read("components/HowItWorksPipeline.tsx");
   assert.doesNotMatch(pipeline, /Promova|entre prompts, modelos|na ingestão|fine-tuning|Ready to deploy/);
 });
+
+test("the public site offers Docker while it has no backend to sign up on", () => {
+  assert.match(JSON.parse(read("vercel.json")).buildCommand, /^NEXT_PUBLIC_EVALOPS_SIGNUP=off /);
+  assert.match(read("components/StartLink.tsx"), /NEXT_PUBLIC_EVALOPS_SIGNUP !== "off"/);
+  for (const path of ["app/page.tsx", "app/login/page.tsx", "components/MarketingNav.tsx", "components/MarketingFooter.tsx",
+    "components/FinalLandingCta.tsx", "components/EvalOpsFeatureStepper.tsx"]) {
+    assert.doesNotMatch(read(path), /\/register/, `${path} must use StartLink`);
+  }
+});
