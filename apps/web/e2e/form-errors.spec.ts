@@ -472,3 +472,21 @@ test("a refused recovery request keeps the email", async ({ page }) => {
   await expect(page.locator("#recovery-error")).toBeVisible();
   await expect(email).toHaveValue("pessoa@example.test");
 });
+
+test("a refused sign-in keeps the email out of the address, and the corrected one opens the workspace", async ({ page, context, baseURL }) => {
+  const { stamp } = await openWorkspace(context, baseURL);
+  await context.clearCookies();
+  await page.goto("/login?error=Ligue+para+0800");
+  await expect(page.getByText("Ligue para 0800")).toHaveCount(0);
+  const email = page.getByLabel("Email", { exact: true });
+  await hydrated(email);
+  await email.fill(`form-errors-${stamp}@example.test`);
+  await page.getByLabel("Senha", { exact: true }).fill("senha-errada");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(failure(page)).toHaveText("Email ou senha incorretos.");
+  await expect(email).toHaveValue(`form-errors-${stamp}@example.test`);
+  expect(page.url()).not.toContain(stamp);
+  await page.getByLabel("Senha", { exact: true }).fill("Offline-test-123!");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/o\/.+\/p\//);
+});

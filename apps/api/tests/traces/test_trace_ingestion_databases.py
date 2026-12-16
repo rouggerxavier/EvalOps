@@ -6,6 +6,7 @@ from sqlalchemy.orm import Query
 
 import test_phase2_tracing as tracing
 from app import models as m
+from app.domain.evaluators.registry import REGISTRY
 from retention_helpers import headers, retention_env  # noqa: F401
 
 one_or_none = Query.one_or_none
@@ -63,6 +64,29 @@ def test_a_long_text_is_refused_by_name(retention_env, field, limit, change):
     ingest(retention_env, "fits", lambda trace: change(trace, "ç" * limit))
     errors = send(retention_env, "long", lambda trace: change(trace, "ç" * (limit + 1)))["errors"]
     assert [error["message"] for error in errors] == [f"{field} is longer than {limit} characters"]
+
+
+def test_spaces_that_postgresql_cuts_do_not_lose_the_trace(retention_env):
+    ingest(retention_env, "spaces", lambda trace: trace.update(name="ç" * 255 + "  "))
+
+
+def test_a_long_rubric_name_does_not_lose_a_paid_run(retention_env, monkeypatch):
+    with retention_env.factory() as db:
+        db.get(m.Rubric, "r-p1").slug = "s" * 255
+        db.commit()
+    trace_id = ingest(retention_env, "judged", lambda trace: None)
+
+    def broken(*_, **__):
+        raise RuntimeError("judge down")
+
+    monkeypatch.setitem(REGISTRY, "length_bounds", broken)
+    body = {"trace_id": trace_id, "rubric_id": "r-p1"}
+    run = retention_env.client.post("/v1/evaluations/run", headers=headers("owner"), json={**body, "triggered_by": "t" * 33})
+    assert run.status_code == 422  # before the judge is called
+    run = retention_env.client.post("/v1/evaluations/run", headers=headers("owner"), json=body)
+    assert run.status_code < 300, run.text
+    with retention_env.factory() as db:
+        assert len(db.query(m.Notification.title).filter(m.Notification.title.contains("ssss")).scalar()) == 255
 
 
 def test_a_name_that_lost_the_race_is_a_conflict(retention_env, monkeypatch):

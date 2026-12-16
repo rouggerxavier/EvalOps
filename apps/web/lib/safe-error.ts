@@ -44,6 +44,9 @@ export const REFUSED = {
   gate: "Dados inválidos. Verifique os limites do Quality Gate.",
   sampling: "Confira percentual, rubrica e versão da avaliação automática.",
   trace: "Trace inválido.",
+  queue: "A fila de avaliação está fora do ar (o worker não está rodando). Nada foi enfileirado; tente de novo mais tarde.",
+  exportMissing: "Arquivo de export não encontrado.",
+  exportPending: "Export ainda em processamento. Tente novamente em instantes.",
 };
 
 export const GENERIC_ERROR = "Algo deu errado. Tente novamente.";

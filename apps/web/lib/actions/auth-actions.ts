@@ -11,60 +11,45 @@ import {
   logoutWithApi,
   registerWithApi,
 } from "../auth";
+import { sanitizeApiError } from "../safe-error";
 
 const PASSWORD_MIN = 8;
 
-function detailToFriendly(detail: string): string {
-  switch (detail) {
-    case "invalid_credentials":
-      return "Invalid email or password.";
-    case "email_taken":
-      return "An account with that email already exists.";
-    default:
-      if (detail && detail.length < 200) return detail;
-      return "Something went wrong. Please try again.";
-  }
+const AUTH_MESSAGES: Record<string, string> = {
+  invalid_credentials: "Email ou senha incorretos.",
+  email_taken: "Já existe uma conta com este email. Entre ou recupere a senha.",
+  too_many_attempts: "Muitas tentativas. Aguarde alguns minutos e tente de novo.",
+};
+
+type AuthState = { error?: string };
+
+function authFailure(error: unknown): AuthState {
+  if (!(error instanceof AuthError)) return { error: "Não foi possível falar com o servidor. Tente de novo em instantes." };
+  return { error: AUTH_MESSAGES[error.message] ?? sanitizeApiError(`API ${error.status}: `) };
 }
 
-function redirectWithError(path: string, error: string, fields: Record<string, string> = {}): never {
-  const sp = new URLSearchParams({ error });
-  for (const [k, v] of Object.entries(fields)) {
-    if (v) sp.set(k, v);
-  }
-  redirect(`${path}?${sp.toString()}`);
-}
-
-export async function loginAction(formData: FormData): Promise<void> {
+export async function loginAction(_previous: AuthState, formData: FormData): Promise<AuthState> {
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
-
-  if (!email || !password) {
-    redirectWithError("/login", "Email and password are required.", { email });
-  }
+  if (!email || !password) return { error: "Informe o email e a senha." };
 
   try {
     await loginWithApi({ email, password });
   } catch (error) {
-    const msg = error instanceof AuthError ? detailToFriendly(error.message) : "Could not reach the API. Try again in a moment.";
-    redirectWithError("/login", msg, { email });
+    return authFailure(error);
   }
 
   redirect("/app");
 }
 
-export async function registerAction(formData: FormData): Promise<void> {
+export async function registerAction(_previous: AuthState, formData: FormData): Promise<AuthState> {
   const name = String(formData.get("name") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
   const orgName = String(formData.get("org_name") ?? "").trim() || undefined;
   const projectName = String(formData.get("project_name") ?? "").trim() || undefined;
-
-  if (!name || !email || !password) {
-    redirectWithError("/register", "Name, email and password are required.", { name, email });
-  }
-  if (password.length < PASSWORD_MIN) {
-    redirectWithError("/register", `Password must be at least ${PASSWORD_MIN} characters.`, { name, email });
-  }
+  if (!name || !email || !password) return { error: "Informe o nome, o email e a senha." };
+  if (password.length < PASSWORD_MIN) return { error: `A senha precisa de pelo menos ${PASSWORD_MIN} caracteres.` };
 
   try {
     await registerWithApi({
@@ -75,8 +60,7 @@ export async function registerAction(formData: FormData): Promise<void> {
       project_name: projectName,
     });
   } catch (error) {
-    const msg = error instanceof AuthError ? detailToFriendly(error.message) : "Could not reach the API. Try again in a moment.";
-    redirectWithError("/register", msg, { name, email });
+    return authFailure(error);
   }
 
   redirect("/app");

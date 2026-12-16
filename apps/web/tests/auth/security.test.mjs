@@ -188,8 +188,9 @@ test("G-23: a notice only repeats text the dashboard wrote, because anyone can w
   });
   let text = "Sua conta foi bloqueada. Ligue para 0800 000 000.";
   EvoToastBridge();
-  for (text of [REFUSED.gate, SAFE_DETAIL_MESSAGES.text_too_long, SAFE_HTTP_MESSAGES[409]]) EvoToastBridge();
-  assert.deepEqual(sent, [GENERIC_ERROR, REFUSED.gate, SAFE_DETAIL_MESSAGES.text_too_long, SAFE_HTTP_MESSAGES[409]]);
+  const known = [REFUSED, SAFE_DETAIL_MESSAGES, SAFE_HTTP_MESSAGES].flatMap(Object.values);
+  for (text of known) EvoToastBridge();
+  assert.deepEqual(sent, [GENERIC_ERROR, ...known]);
   assert.equal(cleared, "/keys?tab=all");
 });
 
@@ -256,6 +257,27 @@ test("G-23: unknown non-API error maps to generic", () => {
 test("G-23: 400 maps to validation message", () => {
   const msg = "API 400: {\"detail\":\"invalid_cursor\"}";
   assert.equal(sanitizeApiError(msg), SAFE_HTTP_MESSAGES[400]);
+});
+
+test("sign-in and sign-up answer in the form, and never repeat a raw answer from the API", async () => {
+  class AuthError extends Error { constructor(message, status) { super(message); this.status = status; } }
+  const refused = (error) => loadTs("lib/actions/auth-actions.ts", {
+    "@/lib/auth": { AuthError, loginWithApi: async () => { throw error; }, registerWithApi: async () => { throw error; } },
+    "next/navigation": { redirect: () => assert.fail("redirected") },
+  });
+  const form = new FormData();
+  for (const name of ["name", "email", "password"]) form.set(name, "pessoa@example.test");
+  for (const [error, expected] of [
+    [new AuthError("invalid_credentials", 401), "Email ou senha incorretos."],
+    [new AuthError("too_many_attempts", 429), "Muitas tentativas. Aguarde alguns minutos e tente de novo."],
+    [new AuthError("[object Object]", 422), SAFE_HTTP_MESSAGES[422]],
+    [new AuthError("Internal Server Error", 500), GENERIC_ERROR],
+    [new TypeError("fetch failed"), "Não foi possível falar com o servidor. Tente de novo em instantes."],
+  ]) {
+    const { loginAction, registerAction } = refused(error);
+    assert.deepEqual(await loginAction({}, form), { error: expected });
+    assert.deepEqual(await registerAction({}, form), { error: expected });
+  }
 });
 
 // --- A-02 / Fix-7B.2: frontend logout contract ----------------------------
@@ -474,7 +496,7 @@ test("Fix-7B.7: export download route proxies backend with auth and safe redirec
   assert.equal(/\/exports\/\$\{exportId\}\/download/.test(src), false);
   assert.match(src, /Authorization:\s*`Bearer \$\{token\}`/);
   assert.match(src, /sanitizeApiError/);
-  assert.match(src, /410/);
+  assert.match(src, /REFUSED\.exportMissing/);
 });
 
 test("Fix-7B.7: actionable controls in touched pages use real links/forms", () => {

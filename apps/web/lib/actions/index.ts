@@ -226,7 +226,7 @@ export async function triggerEvaluationBatchAction(formData: FormData): Promise<
   } catch (error) {
     errorMsg =
       error instanceof Error && error.message.startsWith("API 503")
-        ? "A fila de avaliação está fora do ar (o worker não está rodando). Nada foi enfileirado; tente de novo mais tarde."
+        ? REFUSED.queue
         : messageFromActionError(error, "Falha ao enfileirar avaliações");
   }
   redirectWithMessage(

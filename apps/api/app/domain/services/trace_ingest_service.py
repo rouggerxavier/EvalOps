@@ -101,7 +101,7 @@ def _check_lengths(row: Trace | Span | Event) -> None:
     """PostgreSQL refuses the whole trace for one long text, and SQLite takes it. Say which field, on both."""
     for column in row.__table__.columns:
         limit, value = getattr(column.type, "length", None), getattr(row, column.key, None)
-        if limit and isinstance(value, str) and len(value) > limit:
+        if limit and isinstance(value, str) and value[limit:].strip(" "):  # PostgreSQL cuts extra spaces at the end
             raise ValueError(f"{type(row).__name__.lower()} {column.name} is longer than {limit} characters")
 
 

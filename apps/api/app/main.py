@@ -137,7 +137,9 @@ async def _lost_race(request: Request, exc: IntegrityError):
     # Routes look for a repeated name before saving. Of two requests at the same moment, the second only fails here.
     if getattr(exc.orig, "sqlstate", None) != "23505" and "UNIQUE constraint failed" not in str(exc.orig):
         raise exc
-    logging.getLogger("evalops.errors").warning("repeated value refused on %s %s", request.method, _route_template(request))
+    # The PostgreSQL message holds the values, so only the name of the constraint goes to the log.
+    broken = exc.orig.diag.constraint_name if hasattr(exc.orig, "diag") else exc.orig
+    logging.getLogger("evalops.errors").warning("%s refused a repeated value on %s %s", broken, request.method, _route_template(request))
     return JSONResponse(status_code=409, content={"detail": "resource_conflict"})
 
 

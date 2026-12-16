@@ -1,9 +1,10 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 
 import { AuthSidePanel } from "@/components/auth/AuthSidePanel";
 import { SIGNUP_OPEN, StartLink } from "@/components/marketing/StartLink";
+import { ActionForm } from "@/components/ui/ActionForm";
 import { registerAction } from "@/lib/actions/auth-actions";
 import { getSession } from "@/lib/auth";
 
@@ -11,10 +12,7 @@ export const metadata = {
   title: `${SIGNUP_OPEN ? "Crie seu workspace" : "Cadastro fechado"} - EvalOps Studio`,
 };
 
-type Search = Promise<{ error?: string; email?: string; name?: string }>;
-
-export default async function RegisterPage({ searchParams }: { searchParams: Search }) {
-  const sp = await searchParams;
+export default async function RegisterPage() {
   const session = await getSession();
   if (session) {
     redirect("/app");
@@ -40,9 +38,7 @@ export default async function RegisterPage({ searchParams }: { searchParams: Sea
               Rastreie seu primeiro agente em menos de cinco minutos. Gratuito durante o beta &mdash; sem cartão.
             </p>
 
-            {sp?.error ? <p className="auth-error">{sp.error}</p> : null}
-
-            <form action={registerAction}>
+            <ActionForm action={registerAction}>
               <div className="auth-field">
                 <label htmlFor="name">Nome completo</label>
                 <input
@@ -51,7 +47,6 @@ export default async function RegisterPage({ searchParams }: { searchParams: Sea
                   type="text"
                   placeholder="Ada Lovelace"
                   autoComplete="name"
-                  defaultValue={sp?.name ?? ""}
                   required
                 />
               </div>
@@ -63,7 +58,6 @@ export default async function RegisterPage({ searchParams }: { searchParams: Sea
                   type="email"
                   placeholder="voce@empresa.com"
                   autoComplete="email"
-                  defaultValue={sp?.email ?? ""}
                   required
                 />
               </div>
@@ -92,7 +86,7 @@ export default async function RegisterPage({ searchParams }: { searchParams: Sea
               <button type="submit" className="mk-btn mk-btn--primary mk-btn--block mk-btn--lg">
                 Criar workspace <ArrowRight />
               </button>
-            </form>
+            </ActionForm>
 
             <p className="auth-foot">
               Já tem workspace? <Link href="/login">Entrar</Link>
