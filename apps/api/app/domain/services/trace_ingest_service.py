@@ -97,6 +97,14 @@ def _unknown_prompt_ref(db: Session, project_id: str, trace_in: Any) -> str | No
     return None
 
 
+def _check_lengths(row: Trace | Span | Event) -> None:
+    """PostgreSQL refuses the whole trace for one long text, and SQLite takes it. Say which field, on both."""
+    for column in row.__table__.columns:
+        limit, value = getattr(column.type, "length", None), getattr(row, column.key, None)
+        if limit and isinstance(value, str) and len(value) > limit:
+            raise ValueError(f"{type(row).__name__.lower()} {column.name} is longer than {limit} characters")
+
+
 def _persist_trace(
     db: Session,
     project: Project,
@@ -135,6 +143,7 @@ def _persist_trace(
     )
     if do_redact:
         redact_trace(trace_row)
+    _check_lengths(trace_row)
     db.add(trace_row)
     db.flush()
 
@@ -199,6 +208,7 @@ def _persist_trace(
         )
         if do_redact:
             redact_span(row)
+        _check_lengths(row)
         db.add(row)
         if span_in.parent_client_span_id:
             parent_refs.append((row, span_in.parent_client_span_id))
@@ -217,6 +227,7 @@ def _persist_trace(
             )
             if do_redact:
                 redact_event(event_row)
+            _check_lengths(event_row)
             event_rows.append(event_row)
 
     # PostgreSQL checks each reference as the row goes in: every span first, then what points to one.

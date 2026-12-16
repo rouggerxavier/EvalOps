@@ -53,6 +53,13 @@
 
 ### Fixed
 
+- Trace ingestion says which field is too long, such as `trace name is longer
+  than 255 characters`. PostgreSQL refused these traces with only
+  `ingest_failed`. SQLite kept them, and now refuses them too.
+- On the other endpoints, text longer than its column returns
+  `422 text_too_long` on PostgreSQL instead of `500`.
+- Two requests that create the same name at the same moment no longer end in a
+  `500`. The second gets `409 resource_conflict`.
 - On PostgreSQL, ingestion rejected every trace whose spans had events, and
   every trace that listed a child span before its parent. The response was
   `202` with the trace under `errors`, so check for traces that never arrived.
