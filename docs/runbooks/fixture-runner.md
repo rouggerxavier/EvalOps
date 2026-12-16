@@ -134,7 +134,7 @@ EVALOPS_FIXTURE_TEST_REDIS_URL=redis://127.0.0.1:18686/0 \
 docker stop evalops-f4-fixture-pg evalops-f4-fixture-redis
 ```
 
-As provas cobrem custo exato, claim duplicado que chega atrasado, `SIGKILL` após o gasto, cancelamento durante uma ferramenta e rede negada, com um controle positivo na rede padrão do Docker. O CI roda as mesmas provas no job `migrate-postgres`. A E2E `apps/web/e2e/fixture-runtime.spec.ts` repete custo, `SIGKILL` e cancelamento na tela, em 375 e 1280 px, e espera o lease real de 60 s.
+As provas cobrem custo exato, claim duplicado que chega atrasado, `SIGKILL` após o gasto, cancelamento e Ctrl+C durante uma ferramenta e rede negada, com um controle positivo na rede padrão do Docker. O CI roda as mesmas provas no job `migrate-postgres`. A E2E `apps/web/e2e/fixture-runtime.spec.ts` repete custo, `SIGKILL` e cancelamento na tela, em 375 e 1280 px, e espera o lease real de 60 s.
 
 ## Desligar
 

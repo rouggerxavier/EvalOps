@@ -138,7 +138,7 @@ class Scenario:
     def worker(self):
         env = {**os.environ, "PYTHONPATH": str(SDK), "EVALOPS_RUNNER_KEY": self.key, "EVALOPS_API_URL": self.api["url"]}
         return subprocess.Popen([sys.executable, "-m", "evalops.cli", "runner-fixture", self.runner, "--fixture", str(self.fixture), "--evidence-dir", str(self.evidence),
-                                 "--heartbeat-s", "0.3", "--json"], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                                 "--heartbeat-s", "0.3", "--json"], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
 
     def finish(self, worker):
         output, errors = worker.communicate(timeout=60)
@@ -229,6 +229,20 @@ def test_cancel_during_a_tool_is_acknowledged_after_the_container_ends(api, tmp_
     balance, kinds = ctx.ledger()
     assert (balance["known_spent_usd"], balance["held_usd"], balance["slots_active"]) == ("0.00150000", "0.00000000", False)
     assert sorted(kinds) == ["release", "reserve", "settle"]
+
+
+def test_ctrl_c_ends_the_container_and_settles_the_known_cost(api, tmp_path):
+    ctx = Scenario(api, tmp_path, slow_tool=True)
+    worker = ctx.worker()
+    wait_for(lambda: ctx.count("tool_started"), message="running tool")
+    os.killpg(worker.pid, signal.SIGINT)  # a terminal interrupts the runner and the Docker CLI together
+    _, errors = worker.communicate(timeout=60)
+    execution = ctx.get(f"/executions/{ctx.execution}")
+    assert (worker.returncode != 0, execution["status"]) == (True, "failed"), errors
+    assert execution["attempts"][0]["result"]["exit_reason"].startswith("operator:interrupted")
+    balance, _ = ctx.ledger()
+    assert (balance["known_spent_usd"], balance["held_usd"], balance["slots_active"]) == ("0.00150000", "0.00000000", False)
+    assert containers() == [] and ctx.count("model_started") == 1
 
 
 def test_harness_container_cannot_reach_a_listener_that_the_default_network_reaches(api):
