@@ -75,7 +75,7 @@ export function RegressionForm({ org, project, environment, snapshots, models }:
     </div>
     <p>Ambiente: {environment}. Referências importadas permanecem em rascunho. Valores vazios reduzem a cobertura.</p>
     {/* Browsers only report a change when the value differs, so clear it: the same file can be corrected and picked again. */}
-    <label>Importar arquivo JSON<input type="file" accept="application/json,.json" onClick={event => { event.currentTarget.value = ""; }} onChange={event => void upload(event.target.files?.[0])} /></label>
+    <label>Importar arquivo JSON<input type="file" disabled={!operation} accept="application/json,.json" onClick={event => { event.currentTarget.value = ""; }} onChange={event => void upload(event.target.files?.[0])} /></label>
     <p>Formato por linha: <code>{'{"sample_id":"s1","input":{},"expected":1,"predicted":1.2}'}</code>. Envie um array; use null para valor ausente.</p>
     {fileError && <p role="alert">{fileError}</p>}
     <div className="table-wrap"><table><caption>Amostras e predições ({rows.length}); prévia das primeiras 20 linhas</caption><thead><tr><th>ID da amostra</th><th>Referência</th><th>Predição</th><th>Input JSON</th><th>Ações</th></tr></thead><tbody>

@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import path from "node:path";
+import { hydrated } from "./form";
 
 const API = process.env.E2E_API_BASE_URL ?? "http://127.0.0.1:18133/v1";
 const ARTIFACTS = process.env.E2E_ACCOUNT_ARTIFACTS;
@@ -8,6 +9,7 @@ const NEW = "account-e2e-new-password";
 
 test.describe("authenticated account", () => {
   test.skip(process.env.E2E_ACCOUNT !== "1", "opt in against an isolated account API/database");
+  test.describe.configure({ timeout: 60_000 });
 
   async function register(request: APIRequestContext, password = OLD) {
     const email = `account-${Date.now()}-${Math.random().toString(16).slice(2)}@example.com`;
@@ -48,14 +50,16 @@ test.describe("authenticated account", () => {
       await expect(page.getByRole("button", { name: "Sair", exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       if (ARTIFACTS) await page.screenshot({ path: path.join(ARTIFACTS, `conta-topbar-${width}.jpg`), type: "jpeg", quality: 82 });
-      await page.getByRole("button", { name: "Notificacoes", exact: true }).click();
+      const bell = page.getByRole("button", { name: "Notificacoes", exact: true });
+      await hydrated(bell);
+      await bell.click();
       const panel = page.locator(".notifications-popover");
       await expect(panel).toBeVisible();
       const box = await panel.boundingBox();
       expect(box!.x).toBeGreaterThanOrEqual(0);
       expect(box!.x + box!.width).toBeLessThanOrEqual(width);
       if (width === 375 && ARTIFACTS) await page.screenshot({ path: path.join(ARTIFACTS, "conta-sino-375.jpg"), type: "jpeg", quality: 82 });
-      await page.getByRole("button", { name: "Notificacoes", exact: true }).click();
+      await bell.click();
       await accountLink.focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { name: "Conta", exact: true })).toBeVisible();
@@ -98,7 +102,8 @@ test.describe("authenticated account", () => {
       await page.getByLabel("Confirmar nova senha", { exact: true }).fill(NEW);
       await page.getByRole("button", { name: "Trocar senha e sair" }).click();
       await expect(page).toHaveURL(/\/login\?password_changed=1$/);
-      await expect(page.getByRole("status")).toContainText("Todas as suas sessões foram encerradas");
+      // The Next.js development indicator also has role="status" while it compiles the page.
+      await expect(page.getByRole("status").filter({ hasText: "Todas as suas sessões foram encerradas" })).toBeVisible();
       expect((await context.cookies()).some((cookie) => cookie.name === "evalops_session")).toBe(false);
       const stale = await request.get(`${API}/auth/session`, { headers: { Authorization: `Bearer ${account.token}` } });
       expect(stale.status()).toBe(401);

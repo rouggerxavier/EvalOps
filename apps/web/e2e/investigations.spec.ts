@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { formReady } from "./form";
+import { formReady, hydrated } from "./form";
 
 const API = process.env.E2E_API_BASE_URL ?? "http://127.0.0.1:18007/v1";
 for (const width of [1280, 375]) {
@@ -34,7 +34,9 @@ for (const width of [1280, 375]) {
     await context.addCookies([{ name: "evalops_session", value: session.token, url: baseURL!, httpOnly: true, sameSite: "Lax" }]);
     await page.goto(`${base}/evaluations/failures?env=dev`);
     await page.locator("summary").filter({ hasText: "Fixture failure" }).click();
-    await page.getByLabel("Dataset para curadoria").selectOption(dataset.id);
+    const curation = page.getByLabel("Dataset para curadoria");
+    await hydrated(curation);
+    await curation.selectOption(dataset.id);
     await page.getByRole("link", { name: "Criar caso a partir da evidência" }).click();
     await page.getByRole("button", { name: "Classificar origem do dataset" }).click();
     await expect(page.getByRole("heading", { name: "Saída observada" })).toBeVisible();
