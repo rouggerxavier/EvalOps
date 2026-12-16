@@ -85,7 +85,8 @@ def content_preview(db: Session, *, scope: str, target_id: str, organization_id:
               m.ServicePrincipal, m.ModelVersion, m.DatasetSnapshot, m.PredictionSet, m.TaskEvaluation, m.TaskReceipt,
               m.ExperimentRunEvaluation, m.Investigation, m.InvestigationRevision, m.Execution, m.ExecutionAttempt,
               m.ExecutionPolicyRevision, m.Runner, m.RunnerCredential, m.ProjectExecutionAccount, m.ExecutionPlan,
-              m.ExecutionReservation, m.ExecutionLedgerEntry, m.ExecutionSchedule, m.ExecutionLease, m.ExecutionLateReport)
+              m.ExecutionReservation, m.ExecutionLedgerEntry, m.ExecutionSchedule, m.ExecutionLease, m.ExecutionLateReport,
+              m.ExecutionReconciliation)
     # Children without a leading project_id index are scoped through their indexed parent FK.
     executions = db.query(m.Execution.id).filter(m.Execution.project_id.in_(projects))
     via_parent = {
@@ -93,6 +94,7 @@ def content_preview(db: Session, *, scope: str, target_id: str, organization_id:
         m.ExecutionLedgerEntry: m.ExecutionLedgerEntry.execution_id.in_(executions),
         m.ExecutionSchedule: m.ExecutionSchedule.execution_id.in_(executions),
         m.ExecutionLateReport: m.ExecutionLateReport.execution_id.in_(executions),
+        m.ExecutionReconciliation: m.ExecutionReconciliation.execution_id.in_(executions),
         m.InvestigationRevision: m.InvestigationRevision.investigation_id.in_(
             db.query(m.Investigation.id).filter(m.Investigation.project_id.in_(projects))),
         m.RunnerCredential: m.RunnerCredential.runner_id.in_(db.query(m.Runner.id).filter(m.Runner.project_id.in_(projects))),
@@ -149,7 +151,8 @@ def content_preview(db: Session, *, scope: str, target_id: str, organization_id:
         ("replay_in_flight", m.Trace, m.Trace.metadata_json["replay_status"].as_string().in_(["queued", "running"])),
         # Task/execution statuses per their CHECK constraints; uncertain/unknown may hide spend.
         ("executions_in_flight", m.Execution, m.Execution.status.in_(["queued", "running"])),
-        ("executions_possible_charge", m.Execution, m.Execution.status == "uncertain"),
+        ("executions_possible_charge", m.Execution, (m.Execution.status == "uncertain")
+         & m.Execution.id.not_in(db.query(m.ExecutionReconciliation.execution_id))),
         ("task_evaluations_in_flight", m.TaskEvaluation, m.TaskEvaluation.status.in_(["queued", "running"])),
         ("execution_reservations_held", m.ExecutionReservation, m.ExecutionReservation.state == "reserved"),
         ("execution_reservations_unknown", m.ExecutionReservation, m.ExecutionReservation.state == "unknown"),
@@ -263,6 +266,7 @@ def account_preview(db: Session, user: m.User) -> DeletionPreview:
         (m.OrganizationExecutionBudgetRevision, m.OrganizationExecutionBudgetRevision.created_by == user.id),
         (m.InvestigationRevision, m.InvestigationRevision.author_id == user.id),
         (m.ExecutionLedgerEntry, m.ExecutionLedgerEntry.actor_id == user.id),
+        (m.ExecutionReconciliation, m.ExecutionReconciliation.created_by == user.id),
     ))
     if immutable:
         dependencies.append(DeletionDependency(code="immutable_user_attribution", count=immutable))

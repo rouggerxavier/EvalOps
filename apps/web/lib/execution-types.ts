@@ -14,4 +14,5 @@ export type ImportedExecution = {
 export type ExecutionPlan = { id: string; project_id: string; environment: string; runner_id: string; manifest_hash: string; manifest: Record<string, unknown>; policy_revision_id: string; organization_budget_revision_id: string };
 export type ExecutionLease = { attempt_id: string; runner_id: string; state: "active" | "completed" | "expired" | "lost"; claimed_at: string; heartbeat_at: string | null; expires_at: string; ended_at: string | null };
 export type BudgetSummary = { state: "reserved" | "unknown" | "settled"; slots_active: boolean; reserved_limit_usd: string; known_spent_usd: string | null; held_usd: string };
+export type Reconciliation = { amount_usd: string; reason: string; created_by: string; created_at: string; warnings: string[] };
 export type ExecutionBudget = BudgetSummary & { execution_id: string; currency: "USD"; entries: { id: string; kind: string; amount_usd: string; measurement_source: string; pricing_version: string }[] };

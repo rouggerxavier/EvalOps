@@ -269,6 +269,7 @@ def test_new_route_inventory_denies_missing_roles_without_mutation(role):
         "/v1/projects/{project_id}/executions": {"plan_id": sealed_plan["id"]},
         "/v1/projects/{project_id}/execution-policy": {},
         "/v1/executions/{execution_id}/attempts/{attempt_id}/complete": {"status": "failed", "exit_reason": "denied", "capture_status": "uncertain", "cost": {"state": "unknown"}},
+        "/v1/executions/{execution_id}/reconciliation": {"amount_usd": "0", "reason": "denied"},
         "/v1/projects/{project_id}/runners": runner_body(),
         "/v1/runners/{runner_id}/credentials": {"expires_at": (m.utcnow()+timedelta(hours=1)).isoformat()},
         "/v1/projects/{project_id}/execution-imports": execution_payload(snap, model, predictions),

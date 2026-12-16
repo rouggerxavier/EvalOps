@@ -11,7 +11,7 @@ export default async function ExecutionPage({ params }: { params: Promise<{ org:
   if (result.project_id !== resolved.project_id) throw new Error("Execução não pertence ao projeto.");
   if (result.capture_origin === "controlled_runner") {
     const capabilities = await taskRead<{ permissions: string[] }>(`/projects/${resolved.project_id}/capabilities`);
-    return <ControlledResult result={result} org={org} project={project} canCancel={capabilities.permissions.includes("evaluate")} />;
+    return <ControlledResult result={result} org={org} project={project} canCancel={capabilities.permissions.includes("evaluate")} isOwner={capabilities.permissions.includes("admin")} />;
   }
   const base = `/o/${org}/p/${project}`;
   return <div className="page ops-page"><header className="ops-page-header"><div><h1>Captura externa de execução</h1><p style={{ overflowWrap: "anywhere" }}>{result.id} · {result.environment} · {result.mode}</p></div><Link href={`${base}/evaluations/executions`}>Todas as capturas</Link></header>

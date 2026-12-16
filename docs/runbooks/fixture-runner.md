@@ -28,7 +28,7 @@ O harness roda com `docker run --network none --read-only --cap-drop ALL --secur
 1. Instale o SDK (`python -m pip install ./packages/sdk-python`) e baixe a imagem uma vez: `docker pull python:3.12-slim`. O runner nunca baixa imagens durante um lease.
 2. Como owner, abra Avaliações > Execuções e evidências > Gerenciar runners. Habilite o budget da organização e a política do projeto com o adapter `{"id": "evalops-fixture", "version": "1"}`.
 3. Registre um runner com o mesmo adapter e crie uma credencial. Copie a chave para `EVALOPS_RUNNER_KEY`.
-4. Para admitir a execução, use uma chave de serviço com `read,write,evaluate`. Um login humano dura 15 minutos, e esse prazo também vale para a execução que ele admite.
+4. Para admitir a execução, use uma chave de serviço com `read,write,evaluate`. Um login humano também serve, mas a validade dele vale para a execução: sair da conta ou trocar a senha a interrompe.
 
 `dispatch` e `dispatch_available` ficam `true` enquanto a política e o budget estiverem habilitados. Isso significa que runners registrados podem obter trabalho da fila. A API continua sem executar código.
 
@@ -93,10 +93,10 @@ Se uma chamada de modelo é interrompida no meio, ou se o provider falso não in
 
 1. O harness perde a entrada padrão e encerra sozinho.
 2. Até o lease vencer (60 s), a tela mostra `Em execução`. Depois, mostra `Sem sinal do runner`.
-3. O próximo contato de um runner ou um pedido de cancelamento muda o estado para `Incerta`. Não há varredura em background.
+3. O próximo contato de um runner, um pedido de cancelamento ou a conciliação pelo owner muda o estado para `Incerta`. Não há varredura em background.
 4. A reserva e o slot continuam retidos. Rodar o runner de novo não repete a chamada: o primeiro heartbeat, enviado antes do harness, impede a API de reemitir o lease.
 
-Com `max_parallel=1`, o projeto fica bloqueado até existir uma forma de conciliar. Esse caminho ainda é uma [decisão de produto pendente](../ops/runner-leases.md#pendente-de-decisão-produto). Não apague nem edite registros para destravar.
+Com `max_parallel=1`, o projeto fica bloqueado até o owner [conciliar](../ops/runner-leases.md#conciliação-pelo-owner): na tela da execução, informe o custo real e o motivo. Para este runner, o custo é a soma de `cost_usd` nos eventos `model_finished` da evidência local. Se a última chamada só tem `model_started`, some também o `cost_usd` dela no fixture. São valores declarados: nada foi cobrado de verdade. Um `cost_usd` nulo simula um provider que não informa o custo: declare 0 para essa chamada e diga isso no motivo. Não apague nem edite registros para destravar.
 
 ### Interromper com Ctrl+C
 

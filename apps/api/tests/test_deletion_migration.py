@@ -1,4 +1,4 @@
-"""0024→0025→0024→0025 keeps data; an accepted deletion blocks the downgrade."""
+"""0025→0026→0025→0026 keeps data; an accepted deletion blocks the downgrade."""
 from datetime import datetime, timezone
 from io import StringIO
 from uuid import uuid4
@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from retention_helpers import pg_target
 from test_trace_retention_migration import API_ROOT, finish, migration_state, pg_schema  # noqa: F401
 
-BEFORE, AFTER = "0024_trace_retention", "0025_project_org_deletion"
+BEFORE, AFTER = "0025_execution_reconciliations", "0026_project_org_deletion"
 INDEX = "ix_predictions_snapshot_sample"
 INDEXES = {("predictions", INDEX), ("evaluation_scores", "ix_evaluation_scores_evaluator_row_id"), ("evaluation_sampling_jobs", "ix_sampling_jobs_rubric_version")}
 NOW = datetime(2026, 1, 1, tzinfo=timezone.utc)

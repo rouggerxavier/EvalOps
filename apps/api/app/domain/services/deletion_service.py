@@ -80,7 +80,7 @@ def pending(db: Session, projects) -> list[tuple[str, int]]:
     return [(code, count) for code, count in counts if count]
 
 
-EXECUTION_RECORDS = (m.ExecutionLedgerEntry, m.ExecutionReservation, m.ExecutionLease, m.ExecutionAttempt, m.ExecutionLateReport)
+EXECUTION_RECORDS = (m.ExecutionLedgerEntry, m.ExecutionReservation, m.ExecutionReconciliation, m.ExecutionLease, m.ExecutionAttempt, m.ExecutionLateReport)
 KEPT_EXECUTION = or_(*(exists().where(model.execution_id == m.Execution.id) for model in EXECUTION_RECORDS))
 KEPT_RUNNER = exists().where(m.ExecutionLease.runner_id == m.Runner.id)
 KEPT_CREDENTIAL = exists().where(m.ExecutionLease.credential_id == m.RunnerCredential.id)

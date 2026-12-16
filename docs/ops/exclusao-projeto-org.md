@@ -102,8 +102,9 @@ Fica:
 
 - `execution_ledger_entries`, `execution_reservations`, `project_execution_accounts`,
   `organization_execution_accounts` e `usage_counters`;
+- `execution_reconciliations`: valor, data, autor e motivo de cada conciliação;
 - `execution_attempts`, `execution_leases` e `execution_late_reports`, protegidas contra
-  DELETE, e as linhas de que elas e o ledger dependem: `executions`, `runners` e `runner_credentials`;
+  DELETE como as conciliações, e as linhas de que elas e o ledger dependem: `executions`, `runners` e `runner_credentials`;
 - `projects` e `organizations` sem nome, descrição nem slug, só para sustentar as referências;
 - em `audit_logs`, um único registro `project.deleted` ou `organization.deleted`: quem,
   quando e o ID. `deletion_jobs` guarda o mesmo, com o total de linhas;
@@ -111,7 +112,8 @@ Fica:
 
 **Conteúdo que permanece.** As linhas protegidas não são alteradas, e algumas guardam
 conteúdo ou dado pessoal: `executions.manifest_content`, `execution_attempts.result_content`,
-`execution_late_reports.content`, o nome e as capacidades do runner, e os IDs de usuário
+`execution_late_reports.content`, `execution_reconciliations.reason` (texto livre do
+owner), o nome e as capacidades do runner, e os IDs de usuário
 em `created_by`, `owner_user_id` e `actor_id`. A credencial de runner que teve lease
 perde prefixo e hash e fica revogada. A prévia mostra quantas linhas ficam antes da confirmação.
 
@@ -121,7 +123,7 @@ antiga.
 
 Dois casos da auditoria gravada antes desta versão, que some por inteiro só com a organização:
 
-- a 0025 anota o projeto nos registros cujo trace ainda existe. Os de traces que a
+- a 0026 anota o projeto nos registros cujo trace ainda existe. Os de traces que a
   retenção já tinha apagado não dizem o projeto e ficam. Eles podem trazer texto livre:
   a nota de uma sinalização e as variáveis de um replay;
 - uma sinalização em lote que misturou projetos pela API tem um só registro, atribuído ao
@@ -136,7 +138,7 @@ desconhecido continua desconhecido e não vira zero. Os demais contadores não m
 
 ## Publicação
 
-1. Faça backup e aplique a `0025_project_org_deletion`: uma coluna em `organizations`,
+1. Faça backup e aplique a `0026_project_org_deletion`: uma coluna em `organizations`,
    a tabela `deletion_jobs`, três índices criados com `CONCURRENTLY` e o projeto nos
    registros antigos de auditoria. Valem as mesmas regras de lock e de repetição da
    [0024](retencao-traces.md#publicação).
@@ -148,7 +150,7 @@ PostgreSQL reaproveita o espaço com o autovacuum, mas os arquivos não encolhem
 
 ## Rollback
 
-Voltar o código não recupera dados. O downgrade da 0025 é recusado com
+Voltar o código não recupera dados. O downgrade da 0026 é recusado com
 `deletion_downgrade_would_reopen_deleted_targets` se houver qualquer exclusão que não
 tenha sido cancelada. Nesse caso mantenha o schema, que é aditivo, espere as exclusões
 terminarem e volte só o código, com `EVALOPS_USE_ALEMBIC` em `"0"`, como no

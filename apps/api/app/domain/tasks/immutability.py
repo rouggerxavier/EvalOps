@@ -11,6 +11,7 @@ PROTECTED = {
     "executions": ("id", "project_id", "environment", "origin", "mode", "manifest_hash", "manifest_content", "created_by", "created_at"),
     "execution_leases": ("execution_id", "project_id", "attempt_id", "runner_id", "credential_id", "claim_key", "claimed_at"),
     "execution_late_reports": ("id", "execution_id", "project_id", "attempt_id", "reason", "content", "content_hash", "created_at"),
+    "execution_reconciliations": ("id", "execution_id", "project_id", "amount_units", "reason", "created_by", "created_at"),
     "execution_attempts": ("id", "execution_id", "project_id", "environment", "attempt_number", "result_hash", "result_content", "created_at"),
     "investigation_revisions": ("id", "investigation_id", "project_id", "environment", "revision", "state", "access_label", "author_kind", "author_id", "created_at"),
     "model_versions": ("id", "project_id", "created_at", "name", "version_ref", "content_hash", "content"),
@@ -58,6 +59,7 @@ def statements(dialect):
         ("execution_leases", "execution_leases"),
         ("execution_attempts", "execution_attempts"),
         ("execution_late_reports", "execution_late_reports"),
+        ("execution_reconciliations", "execution_reconciliations"),
     ):
         if dialect == "sqlite":
             yield f"CREATE TRIGGER immutable_{name}_delete BEFORE DELETE ON {table} BEGIN SELECT RAISE(ABORT, 'immutable_task_resource'); END"

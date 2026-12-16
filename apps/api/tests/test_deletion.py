@@ -135,7 +135,8 @@ def test_content_only_survives_in_guarded_rows(env):
     work(env)
     found = {(table, column) for table, rows in belonging(snapshot(env), "p1", "p2", "org")[0].items() for row in rows
              for column, value in row._mapping.items() if SECRET in json.dumps(value, default=str, ensure_ascii=False)}
-    assert found == {("executions", "manifest_content"), ("execution_attempts", "result_content"), ("execution_late_reports", "content")}
+    assert found == {("executions", "manifest_content"), ("execution_attempts", "result_content"), ("execution_late_reports", "content"),
+                     ("execution_reconciliations", "reason")}
 
 
 def test_acceptance_closes_every_door_at_once(env):

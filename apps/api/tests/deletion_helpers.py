@@ -16,7 +16,7 @@ KEYS: dict[str, str] = {}
 
 # What a finished deletion leaves for each project, by table: the financial record, guarded rows and their parents.
 KEPT = {"executions", "execution_attempts", "execution_leases", "execution_late_reports", "execution_ledger_entries",
-        "execution_reservations", "project_execution_accounts", "runners", "runner_credentials", "projects"}
+        "execution_reconciliations", "execution_reservations", "project_execution_accounts", "runners", "runner_credentials", "projects"}
 
 
 def fill(env, project, org):
@@ -90,6 +90,7 @@ def fill(env, project, org):
                                   content=SECRET, content_hash="h"),
             m.ExecutionLedgerEntry(id=f"{p}-ledger", execution_id=f"{p}-exec", project_id=p, organization_id=org, period="2026-03",
                                    kind="settle", event_key="settle", amount_units=7, measurement_source="m", pricing_version="1", actor_id="owner"),
+            m.ExecutionReconciliation(id=f"{p}-reconciliation", execution_id=f"{p}-exec", project_id=p, amount_units=7, reason=SECRET, created_by="owner"),
             m.ProjectExecutionAccount(project_id=p, period="2026-03", spent_units=7))
         for index, (kind, target, payload) in enumerate((
             ("project", p, {"changes": SECRET}), ("trace", f"{p}-t1", {"note": SECRET}), ("rubric", f"r-{p}", {}),

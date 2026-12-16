@@ -1,13 +1,13 @@
 """Project and organization deletion: closed organizations, durable jobs, purge indexes and the project of old audit rows.
 
-Revision ID: 0025_project_org_deletion
-Revises: 0024_trace_retention
+Revision ID: 0026_project_org_deletion
+Revises: 0025_execution_reconciliations
 """
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0025_project_org_deletion"
-down_revision = "0024_trace_retention"
+revision = "0026_project_org_deletion"
+down_revision = "0025_execution_reconciliations"
 branch_labels = None
 depends_on = None
 

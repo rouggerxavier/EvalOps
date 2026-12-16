@@ -90,7 +90,7 @@ export function Deletion({ scope, targetId, slug }: Props) {
           <p><strong>Não há como desfazer.</strong> {text.closed} O conteúdo é apagado em seguida.</p>
           <p><strong>Sai:</strong> {leaves.length ? `${leaves.join(", ")} e todo o restante do conteúdo.` : "todo o conteúdo."}</p>
           <p><strong>Fica:</strong> os totais de uso e de custo, o ledger de execuções e um registro da exclusão com quem pediu, quando e o ID.{kept.executions
-            ? ` Também ficam ${total(kept.executions)} ${kept.executions === 1 ? "execução controlada com a evidência dela" : "execuções controladas com a evidência delas"}, inclusive o conteúdo enviado, porque o banco protege essas linhas.` : ""}</p>
+            ? ` Também ficam ${total(kept.executions)} ${kept.executions === 1 ? "execução controlada com a evidência dela" : "execuções controladas com a evidência delas"}, inclusive o conteúdo enviado e o motivo das conciliações, porque o banco protege essas linhas.` : ""}</p>
           <p>Contas de usuário não são apagadas. Backups e arquivos já baixados não são alcançados.</p>
         </div>
         {blocked ? <div role="alert">
