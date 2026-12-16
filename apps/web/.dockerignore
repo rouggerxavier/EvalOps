@@ -4,7 +4,6 @@
 !lib/
 !public/
 !next.config.mjs
-!next-env.d.ts
 !tsconfig.json
 !package.json
 !package-lock.json

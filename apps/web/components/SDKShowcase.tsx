@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpen, Check, Copy, Github } from "lucide-react";
+import { BookOpen, Check, Copy } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 
+import { GithubIcon } from "./GithubIcon";
 import { SDKBorderGlow } from "./SDKBorderGlow";
 import styles from "./SDKShowcase.module.css";
 
@@ -95,7 +96,7 @@ export function SDKShowcase() {
             Referência do SDK
           </Link>
           <a className="mk-btn mk-btn--ghost" href="https://github.com/rouggerxavier/EvalOps" target="_blank" rel="noreferrer">
-            <Github />
+            <GithubIcon />
             Ver no GitHub
           </a>
         </div>

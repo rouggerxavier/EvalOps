@@ -337,7 +337,6 @@ button { font-family: inherit; }
   background: rgba(10, 16, 36, 0.88);
   border-bottom: 1px solid var(--border-subtle);
   backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
 }
 
 .project-picker {
@@ -1279,7 +1278,6 @@ button { cursor: pointer; }
     0 0 0 1px rgba(34, 211, 238, 0.08) inset,
     0 0 28px rgba(59, 141, 245, 0.18);
   backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
 }
 .mk-nav::before {
   content: "";
@@ -2765,7 +2763,6 @@ button { cursor: pointer; }
   flex-direction: column;
   padding: var(--sp-3) 0;
   backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
 }
 .evo-sidebar__brand {
   display: flex;
@@ -2966,7 +2963,6 @@ button { cursor: pointer; }
   gap: var(--sp-4);
   flex-shrink: 0;
   backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
 }
 .evo-topbar__context { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .evo-topbar__eyebrow {

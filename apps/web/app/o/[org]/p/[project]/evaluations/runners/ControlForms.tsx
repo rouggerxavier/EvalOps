@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
-import { useFormState, useFormStatus } from "react-dom";
+import { useActionState, useEffect, useState } from "react";
+import { useFormStatus } from "react-dom";
 import { controlRunner } from "./actions";
 function Submit({ ready, label, intent }: { ready: boolean; label: string; intent?: string }) {
   const { pending } = useFormStatus();
@@ -10,7 +10,7 @@ function Fields({ org, project, operation }: { org: string; project: string; ope
   return <><input type="hidden" name="org" value={org} /><input type="hidden" name="project" value={project} /><input type="hidden" name="operation" value={operation} /></>;
 }
 export function PolicyForm({ org, project, version, policy, organization = false }: { org: string; project: string; version: number; policy: unknown; organization?: boolean }) {
-  const [state, action] = useFormState(controlRunner, {});
+  const [state, action] = useActionState(controlRunner, {});
   const [operation, setOperation] = useState("");
   useEffect(() => setOperation(crypto.randomUUID()), [version]);
   return <form action={action} className="ops-form"><Fields org={org} project={project} operation={operation} /><input type="hidden" name="intent" value={organization ? "organization-budget" : "policy"} /><input type="hidden" name="revision" value={version} />
@@ -18,7 +18,7 @@ export function PolicyForm({ org, project, version, policy, organization = false
     {state.error && <p role="alert">{state.error}</p>}{state.message && <p role="status">{state.message}</p>}<Submit ready={!!operation} label={organization ? "Salvar budget da organização" : "Salvar versão da política"} /></form>;
 }
 export function RegisterForm({ org, project }: { org: string; project: string }) {
-  const [state, action] = useFormState(controlRunner, {});
+  const [state, action] = useActionState(controlRunner, {});
   const [operation, setOperation] = useState("");
   useEffect(() => setOperation(crypto.randomUUID()), []);
   useEffect(() => { if (state.message && !state.error) setOperation(crypto.randomUUID()); }, [state]);
@@ -27,8 +27,8 @@ export function RegisterForm({ org, project }: { org: string; project: string })
     <p>Isolamento é administrado pelo consumidor. Registro não comprova contenção de código hostil.</p>{state.error && <p role="alert">{state.error}</p>}{state.message && <p role="status">{state.message}</p>}<Submit ready={!!operation} label="Registrar runner" /></form>;
 }
 export function RunnerControls({ org, project, id, expires }: { org: string; project: string; id: string; expires: string }) {
-  const [state, action] = useFormState(controlRunner, {});
-  const [disabled, disable] = useFormState(controlRunner, {});
+  const [state, action] = useActionState(controlRunner, {});
+  const [disabled, disable] = useActionState(controlRunner, {});
   const [operation, setOperation] = useState("");
   const [show, setShow] = useState(false);
   useEffect(() => setOperation(crypto.randomUUID()), []);
