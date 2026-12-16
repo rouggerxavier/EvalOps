@@ -1,6 +1,7 @@
-import { BookOpen, Code2, FileJson, Github } from "lucide-react";
+import { BookOpen, Code2, FileJson } from "lucide-react";
 
 import styles from "@/app/publicMarketingPages.module.css";
+import { GithubIcon } from "@/components/GithubIcon";
 import LightPillar from "@/components/LightPillar";
 import { MarketingFooter } from "@/components/MarketingFooter";
 import { MarketingNav } from "@/components/MarketingNav";
@@ -44,7 +45,7 @@ function buildCards() {
       title: "Especifica\u00E7\u00F5es do produto",
       description: "Leia as especifica\u00E7\u00F5es e o plano de implementa\u00E7\u00E3o do reposit\u00F3rio.",
       href: "https://github.com/rouggerxavier/EvalOps/tree/main/docs",
-      Icon: Github,
+      Icon: GithubIcon,
       external: true,
     },
   ];
