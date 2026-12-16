@@ -1,5 +1,6 @@
 """Half an emoji, the usual result of cutting a model answer at a token limit, must never break a route."""
 import json
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,8 +12,11 @@ import test_phase2_tracing as tracing
 from app import models as m
 from app.broken_unicode import replace_lone_surrogates
 from app.db import SessionLocal
+from app.domain.evaluators.base import EvaluatorResult
+from app.domain.services import eval_service
 from app.domain.services.export_service import _serialize_trace
 from app.main import app
+from test_phase5_prompts_datasets_experiments import _keyword_rubric_yaml
 
 client = TestClient(app, raise_server_exceptions=False)
 HALF = "oi \ud83d fim"
@@ -34,6 +38,8 @@ def send(path, body, **headers):
     (rb'"\ud8"', rb'"\ud8"'),  # malformed JSON stays malformed
     (b'"\xed\xa0\xbd"', b'"\xef\xbf\xbd"'),  # the same half as raw bytes
     ("\"ação 😀 \ud7ff\"".encode(), "\"ação 😀 \ud7ff\"".encode()),
+    (rb'"\n\ud83d\ude00 a\\\t\ud83d\n"', rb'"\n\ud83d\ude00 a\\\t\ufffd\n"'),
+    ('"돭낀"'.encode("utf-16-le"), '"돭낀"'.encode("utf-16-le")),  # its bytes look like half an emoji in UTF-8
 ])
 def test_only_lone_surrogates_change(raw, expected):
     assert replace_lone_surrogates(raw) == expected
@@ -72,6 +78,25 @@ def test_trace_stored_before_the_fix_opens_and_exports():
     assert (detail.status_code, detail.json()["spans"][0]["messages_out"][0]["content"]) == (200, MARKED)
     with SessionLocal() as db:
         json.dumps(_serialize_trace(db, db.get(m.Trace, trace_id)), ensure_ascii=False).encode()
+
+
+def test_hostile_body_is_cleaned_in_linear_time():
+    for filler in (rb"\n", rb"\\", b"\\u", rb"\ud83d\ude00", b"\xed", b"a"):
+        document = b'"' + filler * (4_000_000 // len(filler)) + rb"\ud83d" + b'"'
+        start = time.perf_counter()
+        replace_lone_surrogates(document)
+        assert time.perf_counter() - start < 2, filler
+
+
+def test_judge_answer_with_broken_text_is_kept(monkeypatch):
+    headers, project, key = tracing._bootstrap_project_and_key(client)
+    trace_id = send("/v1/traces", tracing._trace_payload("judged"), **{"X-EvalOps-Key": key}).json()["results"][0]["trace_id"]
+    rubric = client.post(f"/v1/projects/{project}/rubrics", headers=headers, json={"yaml_source": _keyword_rubric_yaml()}).json()["rubric"]
+    monkeypatch.setitem(eval_service.REGISTRY, "keyword_presence", lambda *_, **__: EvaluatorResult(score=1.0, passed=True, reasoning="a\x00b \ud83d"))
+    run = send("/v1/evaluations/run", {"trace_id": trace_id, "rubric_id": rubric["id"]}, **headers)
+    assert run.status_code < 300, run.text
+    with SessionLocal() as db:
+        assert db.query(m.EvaluationScore.reasoning).scalar() == "a\ufffdb \ufffd"
 
 
 @pytest.mark.parametrize("message, status", [

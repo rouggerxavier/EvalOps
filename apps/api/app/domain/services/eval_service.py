@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.broken_unicode import storable
 from app.domain.evaluators.base import EvaluatorResult
 from app.domain.evaluators.registry import REGISTRY
 from app.domain.rubrics.outcomes import automatic_fail_flags, automatic_failures
@@ -333,7 +334,7 @@ def run_evaluation(
             evaluator_slug=ev_row.slug,
             score=result.score,
             passed=result.passed,
-            reasoning=result.reasoning,
+            reasoning=storable(result.reasoning),
             raw_output=result.raw_output,
             cost_usd=result.cost_usd,
             latency_ms=result.latency_ms,

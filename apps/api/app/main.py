@@ -1,3 +1,4 @@
+import logging
 import os
 import time
 from contextlib import asynccontextmanager
@@ -123,6 +124,7 @@ async def _unstorable_text(request: Request, exc: DataError):
     # PostgreSQL text cannot hold NUL; the driver refuses the statement, so nothing was saved by it.
     if "cannot contain NUL" not in str(exc.orig):
         raise exc
+    logging.getLogger("evalops.errors").warning("NUL refused by PostgreSQL on %s %s", request.method, _route_template(request))
     return JSONResponse(status_code=422, content={"detail": "invalid_text"})
 
 

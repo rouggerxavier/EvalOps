@@ -3,17 +3,32 @@ import json
 import re
 
 _SURROGATE = re.compile(rb"\\u[dD][89a-fA-F]|\xed[\xa0-\xbf]")
-# Walks escape by escape, so that a whole pair and an escaped backslash before plain "ud83d" are left alone.
-_ESCAPE = re.compile(
-    rb"\\u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}"
-    rb"|(?P<escaped>\\u[dD][89a-fA-F][0-9a-fA-F]{2})|\\.|(?P<raw>\xed[\xa0-\xbf][\x80-\xbf])", re.DOTALL)
+# The first branch takes everything that is fine in one match: plain text, whole pairs, and every other escape,
+# an escaped backslash before plain "ud83d" included. Possessive, so hostile input cannot make it backtrack.
+_PARTS = re.compile(
+    rb"(?:[^\\\xed]++|\\u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}"
+    rb"|\\(?!u[dD][89a-fA-F][0-9a-fA-F]{2}).|\xed(?![\xa0-\xbf][\x80-\xbf]))++"
+    rb"|(?P<escaped>\\u[dD][89a-fA-F][0-9a-fA-F]{2})|(?P<raw>\xed[\xa0-\xbf][\x80-\xbf])", re.DOTALL)
+_UNSTORABLE = re.compile("[\x00\ud800-\udfff]")
+
+# For regexp_replace on a JSON column: PostgreSQL stores these escapes, but then refuses to read any key of the document.
+# The first group keeps escaped backslashes, so that plain text that only looks like an escape is left alone.
+POSTGRES_UNREADABLE = (
+    r"(?<!\\)((?:\\\\)*)(?:\\u0000|\\u[dD][89abAB][0-9a-fA-F]{2}(?!\\u[dD][c-fC-F])"
+    r"|(?<!\\u[dD][89abAB][0-9a-fA-F]{2})\\u[dD][c-fC-F][0-9a-fA-F]{2})")
+POSTGRES_READABLE = r"\1\\ufffd"
 
 
 def replace_lone_surrogates(document: bytes) -> bytes:
     """U+FFFD in their place, as browsers and UTF-8 decoders do. The length stays the same."""
-    if not _SURROGATE.search(document):
+    if not _SURROGATE.search(document) or not json.detect_encoding(document).startswith("utf-8"):
         return document
-    return _ESCAPE.sub(lambda found: rb"\ufffd" if found["escaped"] else b"\xef\xbf\xbd" if found["raw"] else found[0], document)
+    return _PARTS.sub(lambda part: rb"\ufffd" if part["escaped"] else b"\xef\xbf\xbd" if part["raw"] else part[0], document)
+
+
+def storable(text: str) -> str:
+    """For text that did not come in a request, such as a judge's answer: PostgreSQL text holds neither NUL nor half an emoji."""
+    return _UNSTORABLE.sub("\ufffd", text)
 
 
 def loads(document: str | bytes):

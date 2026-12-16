@@ -3,9 +3,10 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import String, and_, case, cast, func, or_, select
+from sqlalchemy import JSON, String, Text, and_, case, cast, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.broken_unicode import POSTGRES_READABLE, POSTGRES_UNREADABLE
 from app.db import get_db
 from app.deps import ROLE_PERMISSIONS, ensure_org_membership, get_current_user, get_project_from_api_key
 from app.domain.services import api_key_service
@@ -668,7 +669,10 @@ def list_traces(
         query = query.filter(Trace.created_at <= _to_utc(until))
     if tag:
         tag_key, tag_value = tag.split(":", 1)
-        query = query.filter(Trace.tags[tag_key].as_string() == tag_value)
+        tags = Trace.tags
+        if db.get_bind().dialect.name == "postgresql":  # one unreadable tag would fail the search of the whole project
+            tags = cast(func.regexp_replace(cast(tags, Text), POSTGRES_UNREADABLE, POSTGRES_READABLE, "g"), JSON)
+        query = query.filter(tags[tag_key].as_string() == tag_value)
     if user_ref:
         query = query.filter(Trace.user_ref == user_ref)
     if model:
