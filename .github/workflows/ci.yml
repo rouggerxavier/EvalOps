@@ -103,6 +103,7 @@ jobs:
           pytest -q tests/test_task_migration.py tests/test_offline_task_postgres.py tests/test_runner_leases_postgres.py
           pytest -q tests/test_deletion_preview.py -k pg_cost_periods
           pytest -q tests/test_trace_retention.py tests/test_trace_retention_concurrency.py tests/test_trace_retention_migration.py
+          pytest -q tests/test_deletion.py tests/test_deletion_concurrency.py tests/test_deletion_migration.py
       - name: Prove the fixture runner against PostgreSQL, Redis and a container without network
         run: |
           docker pull python:3.12-slim

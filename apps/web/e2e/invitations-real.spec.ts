@@ -236,7 +236,7 @@ test.describe("R2 real API + PG16 + Redis + in-memory SMTP", () => {
     await page.getByRole("button", { name: "Remover owner@example.invalid", exact: true }).click();
     await page.getByRole("button", { name: "Confirmar remoção" }).click();
     await expect(page).toHaveURL(`${baseURL}/app`);
-    await expect(page.getByRole("heading", { name: "Nenhum workspace ainda" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Nenhum projeto aberto" })).toBeVisible();
     const state = await (await request.get(`${control}/_test/state`)).json();
     expect(state.memberships.owner).toBeUndefined();
     expect(state.memberships.recipient).toBe("owner");

@@ -1,8 +1,9 @@
 # Prévia de exclusão
 
-As prévias consultam o inventário de dados e dependências antes de qualquer
-contrato de exclusão. Não removem registros, revogam credenciais ou cancelam jobs.
-Todas retornam `execution_available: false`.
+As prévias consultam o inventário de dados e dependências. Não removem registros,
+revogam credenciais ou cancelam jobs. `execution_available` é `true` para projeto e
+organização, que têm [exclusão](exclusao-projeto-org.md), e `false` para a conta
+pessoal, que não tem.
 
 | Rota GET | Acesso |
 | --- | --- |
@@ -13,6 +14,11 @@ Todas retornam `execution_available: false`.
 Chaves de API não autenticam essas rotas. Um projeto arquivado continua visível
 ao owner; para os demais papéis, responde como recurso inexistente.
 
+Para projeto e organização, `pending` lista o que impede a exclusão agora, com os
+mesmos códigos do 409 do pedido, e `kept_counts` conta, por tabela, as linhas que
+continuam no banco depois dela. O restante de `resource_counts` sai. `dependencies` é
+informativo e não impede o pedido.
+
 O retorno inclui contagens, dependências, referências a arquivos gerenciados e
 custos conhecidos por origem/período. Não inclui conteúdo de traces, prompts,
 senhas, tokens, hashes ou caminhos de arquivos. A prévia da conta informa suas
@@ -22,15 +28,15 @@ antes da remoção ou anonimização da identidade.
 Leases ativos aparecem como trabalho em andamento. Leases, attempts, relatórios
 tardios e ledger entram no inventário e na contagem de registros protegidos
 contra DELETE. Execuções uncertain e reservas unknown continuam sinalizando
-possível gasto. O ledger impede exclusão direta de projeto/organização; a
-prévia informa essa dependência e não tenta contorná-la.
+possível gasto. O ledger impede o DELETE das linhas de projeto e organização; por
+isso a exclusão as mantém sem conteúdo.
 
 Custos desconhecidos não são zero. As fontes de custo podem se sobrepor e não
 devem ser somadas entre si. Custos de traces, avaliações e experimentos usam o
 mês UTC de criação do registro; o gasto de execução usa a conta do período.
 Reservas de orçamento não são tratadas como gasto conhecido. O custo de avaliações
-já apagadas pela [retenção de traces](retencao-traces.md) aparece na fonte
-`organization_purged_evaluation_counter`.
+já apagadas pela [retenção de traces](retencao-traces.md) ou pela exclusão de outro
+projeto aparece na fonte `organization_purged_evaluation_counter`.
 
 O inventário não adquire locks de escrita. Mudanças concorrentes podem alterar
 as contagens durante a consulta. Referências a arquivos não verificam sua

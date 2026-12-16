@@ -116,6 +116,8 @@ Consequências esperadas:
   consome cota;
 - projetos arquivados com prazo continuam sendo limpos.
 
+Para apagar o projeto inteiro, veja [exclusão de projeto](exclusao-projeto-org.md).
+
 ## Custo e orçamento do juiz
 
 O custo conhecido das avaliações apagadas passa para
