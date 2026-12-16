@@ -25,7 +25,7 @@ test("preview and request reach only the chosen target, and the typed slug goes 
 });
 
 test("a conflict shows what is pending now and is never retried alone", async () => {
-  const fresh = { ...preview, pending: [{ code: "execution_reservations_unknown", count: 1 }] };
+  const fresh = { ...preview, pending: [{ code: "executions_uncertain", count: 1 }] };
   const h = harness((path) => { if (path.endsWith("preview")) return fresh; throw new Error("API 409: "); });
   const result = await h.requestDeletionAction(form({ confirm_slug: "app" }));
   assert.match(result.error, /Nada foi excluído/); assert.deepEqual(result.preview, fresh);

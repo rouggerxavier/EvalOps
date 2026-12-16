@@ -34,7 +34,7 @@ O pedido responde 409 e não altera nada enquanto houver:
 | `executions_in_flight` | Espere ou cancele as execuções em `queued` e `running` |
 | `execution_leases_active` | Espere o runner terminar ou cancele a execução. O lease de um runner morto vence, mas só é encerrado quando alguém cancela ou outro runner pede trabalho |
 | `execution_reservations_held` | Reserva de orçamento ainda aberta: cancele a execução |
-| `execution_reservations_unknown` | Gasto incerto. Só a conciliação manual da execução libera; enquanto ela não existir na sua versão, o projeto e a organização não podem ser excluídos |
+| `executions_uncertain` | Execução `uncertain` com gasto desconhecido. Um owner [concilia a execução](runner-leases.md#conciliação-pelo-owner) |
 | `writes_in_flight` | Outra transação grava no projeto agora, como um experimento rodando. O pedido espera até 5 s por vez e desiste. Tente de novo; sob ingestão contínua, revogue as chaves ou pause os clientes antes |
 
 Avaliações, amostragem e replays não impedem o pedido. O trace em uso é pulado, e a

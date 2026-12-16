@@ -228,7 +228,7 @@ def test_repeated_request_returns_the_same_job_and_only_to_who_may_see_it(env):
                                         credential_id="p1-cred-used", claim_key="live", token_hash="t", state="active", expires_at=MAR)),
      "execution_leases_active"),
     (lambda db: setattr(db.get(m.ExecutionReservation, "p1-exec"), "state", "reserved"), "execution_reservations_held"),
-    (lambda db: setattr(db.get(m.ExecutionReservation, "p1-exec"), "state", "unknown"), "execution_reservations_unknown"),
+    (lambda db: setattr(db.get(m.ExecutionReservation, "p1-exec"), "state", "unknown"), "executions_uncertain"),
 ])
 def test_unfinished_or_uncertain_execution_refuses_the_deletion_with_the_list(env, change, code):
     with env.factory() as db:
@@ -241,6 +241,19 @@ def test_unfinished_or_uncertain_execution_refuses_the_deletion_with_the_list(en
         assert (refused.status_code, refused.json()) == (409, expected)
     assert snapshot(env) == before
     accept(env, "p2")  # the other project has nothing pending
+
+
+def test_finished_execution_with_unknown_cost_does_not_block_and_stays_unknown(env):
+    """Only an uncertain execution can be reconciled: blocking on this one would last forever."""
+    with env.factory() as db:
+        db.add(m.ExecutionReservation(execution_id="p1-bare", project_id="p1", organization_id="org", period="2026-03", reserved_units=5,
+                                      slots=1, active=False, state="unknown"))
+        db.commit()
+    accept(env)
+    assert set(work(env).values()) == {"completed"}
+    with env.factory() as db:
+        row = db.get(m.ExecutionReservation, "p1-bare")
+        assert (row.state, row.reserved_units, db.get(m.Execution, "p1-bare").status) == ("unknown", 5, "succeeded")
 
 
 def test_authority_is_checked_again_when_the_work_starts(env):
@@ -564,7 +577,7 @@ def test_preview_says_what_goes_what_stays_and_what_blocks(env):
         db.commit()
     body = env.client.get("/v1/projects/p1/deletion-preview", headers=headers()).json()
     assert body["execution_available"] is True
-    assert [(row["code"], row["count"]) for row in body["pending"]] == [("execution_reservations_unknown", 1)]
+    assert [(row["code"], row["count"]) for row in body["pending"]] == [("executions_uncertain", 1)]
     assert body["kept_counts"] == {table: 1 for table in KEPT - {"projects"}}
     whole = env.client.get("/v1/organizations/org/deletion-preview", headers=headers()).json()
     assert whole["kept_counts"] == {**{table: 2 for table in KEPT - {"projects"}}, "usage_counters": 1, "organization_execution_accounts": 1}

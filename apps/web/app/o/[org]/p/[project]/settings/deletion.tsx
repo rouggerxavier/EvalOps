@@ -26,7 +26,7 @@ const PENDING: Record<string, string> = {
   executions_in_flight: "Execuções na fila ou em andamento",
   execution_leases_active: "Runners trabalhando agora",
   execution_reservations_held: "Reservas de orçamento em aberto",
-  execution_reservations_unknown: "Execuções com gasto incerto, à espera de conciliação",
+  executions_uncertain: "Execuções com gasto incerto, à espera de conciliação",
 };
 
 const total = (value: number) => value.toLocaleString("pt-BR");

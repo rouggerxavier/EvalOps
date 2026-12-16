@@ -64,15 +64,17 @@ def _is_lock_error(exc: OperationalError) -> bool:
 # ── What blocks, what goes and what stays ─────────────────────────────────────
 
 def pending(db: Session, projects) -> list[tuple[str, int]]:
-    """Controlled executions that are running, or whose spend nobody has settled yet. ``projects`` selects project IDs."""
+    """Controlled executions that are running, or uncertain and not reconciled. ``projects`` selects project IDs."""
+    # Reconciling settles the reservation and never changes the status. A run that ended in any other way with an
+    # unknown cost cannot be reconciled: it does not block, and its reservation stays as it is.
+    unsettled = exists().where(m.ExecutionReservation.execution_id == m.Execution.id, m.ExecutionReservation.state == "unknown")
     counts = (
         (code, db.query(func.count()).select_from(model).filter(model.project_id.in_(projects), condition).scalar())
         for code, model, condition in (
             ("executions_in_flight", m.Execution, m.Execution.status.in_(["queued", "running"])),
             ("execution_leases_active", m.ExecutionLease, m.ExecutionLease.state == "active"),
             ("execution_reservations_held", m.ExecutionReservation, m.ExecutionReservation.state == "reserved"),
-            # What an uncertain execution leaves behind; its own status never changes after reconciliation.
-            ("execution_reservations_unknown", m.ExecutionReservation, m.ExecutionReservation.state == "unknown"),
+            ("executions_uncertain", m.Execution, and_(m.Execution.status == "uncertain", unsettled)),
         )
     )
     return [(code, count) for code, count in counts if count]
