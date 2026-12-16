@@ -140,8 +140,9 @@ modo de sessão: o advisory lock não funciona com pool em modo de transação.
 1. Faça backup e aplique a `0024_trace_retention`. Os quatro índices são criados com
    `CONCURRENTLY`, sem bloquear a ingestão, e podem demorar em tabelas grandes. Se a
    criação for interrompida, rode `alembic upgrade head` de novo: índices inválidos
-   são refeitos. As duas colunas precisam de um lock curto em `projects` e
-   `usage_counters`. Se uma transação longa, como um backup, impedir, a migration
+   são refeitos. Com um `pg_dump` em andamento, a criação dos índices espera o backup
+   terminar, então não faça os dois ao mesmo tempo. As duas colunas precisam de um lock
+   curto em `projects` e `usage_counters`. Se outra transação impedir, a migration
    desiste em 0,5 s com `LockNotAvailable` em vez de parar o tráfego. Rode-a de novo.
 2. Atualize a API e os workers, depois a web. Atualize **todas** as instâncias antes
    de ativar um prazo.
@@ -158,6 +159,13 @@ downgrade da 0024 é recusado com `trace_retention_downgrade_would_lose_evaluati
 se já houver custo transferido, porque o campo é o único registro desse gasto. Nesse
 caso mantenha o schema, que é aditivo, e volte só o código, ciente de que a versão
 antiga não soma esse custo no orçamento.
+
+O código antigo não conhece a revisão 0024, então o Alembic dele falha com `Can't locate
+revision`. Para voltar só o código, troque `EVALOPS_USE_ALEMBIC` para `"0"` em
+`docker-compose.prod.yml` e suba sem o serviço `migrate`
+(`docker compose -f docker-compose.prod.yml up -d --no-deps api worker`). Pelo mesmo
+motivo, uma API antiga que reinicie entre os passos 1 e 2 da publicação não sobe até ser
+atualizada.
 
 ## Provas
 

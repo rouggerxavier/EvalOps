@@ -271,8 +271,12 @@ def test_purge_locks_notifications_in_id_order(pg_env):
     env = pg_env
     set_days(env, 30)
     add_trace(env, "old", costs=[(NOW, "0.1"), (NOW, "0.2")])
-    with env.factory() as db:  # the new row version goes after the second one, so a plain scan finds it last
-        db.execute(text("UPDATE notifications SET title = 'x' WHERE id = 'old-run1-notice'"))
+    with env.factory() as db:  # written in reverse, so a plain scan finds the second one first
+        db.query(m.Notification).delete()
+        for run in ("old-run2", "old-run1"):
+            db.add(m.Notification(id=f"{run}-notice", project_id="p1", kind="err", title="Falha",
+                                  meta={"trace_id": "old", "run_id": run}))
+            db.flush()
         db.commit()
     with env.factory() as reader, ThreadPoolExecutor() as pool:
         reader.execute(text("SELECT id FROM notifications WHERE id = 'old-run1-notice' FOR UPDATE"))

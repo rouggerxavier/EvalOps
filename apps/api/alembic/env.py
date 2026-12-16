@@ -16,6 +16,7 @@ from ``apps/api/`` and needs the ``app`` package importable.
 """
 from __future__ import annotations
 
+import logging
 import os
 import sys
 import time
@@ -84,8 +85,12 @@ def run_migrations_online() -> None:
         if connection.dialect.name == "postgresql":
             # One migrator at a time; closing the connection releases the lock. Polling instead of waiting inside a
             # statement, whose snapshot would stall a CREATE INDEX CONCURRENTLY running in the other migrator.
+            waiting = False
             while not connection.execute(text("SELECT pg_try_advisory_lock(:key)"), {"key": MIGRATION_LOCK_KEY}).scalar():
                 connection.commit()
+                if not waiting:
+                    logging.getLogger("alembic.runtime.migration").warning("Waiting for another migrator to finish.")
+                    waiting = True
                 time.sleep(0.5)
             connection.commit()
         context.configure(
