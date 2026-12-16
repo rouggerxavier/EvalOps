@@ -12,7 +12,7 @@ from app.main import app
 from app.models import (
     ApiKey, AuditLog, Dataset, DatasetItem, EvaluationRun, EvaluationSamplingJob, Experiment, ExperimentRun, ExportJob,
     Membership, Organization, OrganizationInvitation, PasswordReset, Project, Prompt, PromptVersion,
-    Execution, ExecutionReservation, PredictionSet, Rubric, TaskEvaluation, RubricVersion, Runner, Span, Trace, UsageCounter, User, utcnow,
+    Execution, ExecutionReconciliation, ExecutionReservation, PredictionSet, Rubric, TaskEvaluation, RubricVersion, Runner, Span, Trace, UsageCounter, User, utcnow,
 )
 from app.domain.tasks.immutability import PROTECTED
 from app.security import create_access_token, generate_api_key, hash_api_key
@@ -305,13 +305,13 @@ TASK_TABLES = ("service_principals", "model_versions", "dataset_snapshots", "sna
                "task_evaluations", "metric_facts", "task_receipts", "experiment_run_evaluations", "investigations",
                "investigation_revisions", "executions", "execution_attempts", "execution_policy_revisions", "runners",
                "runner_credentials", "project_execution_accounts", "execution_plans", "execution_reservations",
-               "execution_ledger_entries", "execution_schedules", "execution_leases", "execution_late_reports")
+               "execution_ledger_entries", "execution_schedules", "execution_leases", "execution_late_reports", "execution_reconciliations")
 ATTRIBUTION = (("executions", "created_by = 'user'"), ("execution_plans", "created_by = 'user'"),
                ("dataset_snapshots", "created_by = 'user'"),
                ("task_evaluations", "created_by = 'user' AND status NOT IN ('queued','running')"),
                ("execution_policy_revisions", "created_by = 'user'"),
                ("organization_execution_budget_revisions", "created_by = 'user'"), ("investigation_revisions", "author_id = 'user'"),
-               ("execution_ledger_entries", "actor_id = 'user'"), ("runners", "owner_user_id = 'user'"))
+               ("execution_ledger_entries", "actor_id = 'user'"), ("execution_reconciliations", "created_by = 'user'"), ("runners", "owner_user_id = 'user'"))
 # Frozen snapshot of FKs without ON DELETE CASCADE; the service derives them from metadata.
 NON_CASCADING = {
     "projects": ("execution_policy_revisions", "executions", "investigations", "model_versions", "project_execution_accounts",
@@ -346,6 +346,7 @@ def task_graph():
         reservation = db.get(ExecutionReservation, settled["id"])
         budget.settle(db, reservation, amount=Decimal("0.25"), actor_id="user", measurement_source="fixture", pricing_version="fixture@1")
         reservation.active = False
+        db.add(ExecutionReconciliation(id="rec", execution_id=settled["id"], project_id=project, amount_units=25000000, reason="fixture", created_by="user"))
         db.commit()
     h.post(f"/projects/{project}/task-evaluations", {"prediction_set_id": prediction_set}, headers)
     with SessionLocal() as db:  # a non-terminal evaluation by the same user is not trigger-frozen
@@ -385,7 +386,7 @@ def test_task_and_execution_models_are_counted_blocked_and_secret_free(task_grap
                       for target, tables in NON_CASCADING.items()}
     assert unconditional == 2 and total["task_evaluations"] == 2
     assert all(total[t] for t in ("executions", "execution_ledger_entries", "runner_credentials", "metric_facts", "investigation_revisions"))
-    assert (total["execution_leases"], total["execution_late_reports"]) == (2, 1)
+    assert (total["execution_leases"], total["execution_late_reports"], total["execution_reconciliations"]) == (2, 1, 1)
 
     r = client.get(f"/v1/projects/{project}/deletion-preview", headers=headers)
     assert r.status_code == 200, r.text
@@ -403,7 +404,7 @@ def test_task_and_execution_models_are_counted_blocked_and_secret_free(task_grap
     # The organization budget revision is org-scoped, so only the organization preview counts it.
     project_immutable = immutable - total["organization_execution_budget_revisions"]
     delete_guarded = (total["execution_ledger_entries"] + total["execution_leases"]
-                      + total["execution_attempts"] + total["execution_late_reports"])
+                      + total["execution_attempts"] + total["execution_late_reports"] + total["execution_reconciliations"])
     assert (deps["immutable_records"], deps["delete_blocked_records"]) == (project_immutable, delete_guarded)
     assert "executions_possible_charge" not in deps and "execution_reservations_unknown" not in deps
     spent = {x["period"]: Decimal(x["known_cost_usd"]) for x in body["known_costs"] if x["source"] == "execution_account_spent"}

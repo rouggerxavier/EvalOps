@@ -14,12 +14,21 @@
   through `/v1/projects/{id}/trace-retention`, after a preview of the impact.
   The daily maintenance cleanup then permanently deletes older traces. It is off
   by default. See the [retention runbook](docs/ops/retencao-traces.md).
+- Owners can close an uncertain execution by declaring its real cost and a
+  reason, on the execution page or through
+  `POST /v1/executions/{id}/reconciliation`. It settles the budget hold once, in
+  its original period, and frees the slot. The execution, its attempt, and late
+  reports do not change. See [runner leases](docs/ops/runner-leases.md).
 
 ### Changed
 
 - `dispatch` and `dispatch_available` now report whether the project policy and
   the organization budget are enabled, instead of always `false`. The API still
   runs no code, and `managed_sandbox` stays `false`.
+- Lowering a cost, monthly budget, or parallelism limit no longer interrupts an
+  execution that is already running; it only blocks new ones. Lowering wall time,
+  tool call, or token limits still interrupts it, and so does disabling the
+  policy, the budget, or the runner, or revoking its credential.
 - The monthly judge budget uses UTC month bounds on every database and keeps
   counting the known cost of evaluations deleted by trace retention.
 - `python -m app.maintenance.cleanup` has the `trace-retention` target, and
@@ -31,6 +40,8 @@
 
 - Migration `0024_trace_retention` adds two columns and four indexes built
   concurrently. Upgrade every API and worker instance before enabling retention.
+- Migration `0025_execution_reconciliations` adds one table. Its downgrade is
+  refused while the table has records.
 
 ## 0.1.0
 

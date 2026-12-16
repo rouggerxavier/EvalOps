@@ -6,6 +6,7 @@ CI (migrate-postgres job): EVALOPS_OFFLINE_TEST_DATABASE_URL, only 127.0.0.1:156
 import os
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -22,6 +23,7 @@ from app import models as m
 from app.db import Base, get_db
 from app.main import app
 import test_offline_task_api as harness
+import test_execution_reconciliation as r
 import test_runner_leases as t
 from test_runner_lease_budgets import RUNTIME_BUDGET_CHANGES, assert_runtime_budget_revalidation
 from test_runner_control import credential
@@ -69,6 +71,24 @@ def postgres(monkeypatch):
 def parallel(*calls):
     with ThreadPoolExecutor(max_workers=len(calls)) as pool:
         return [future.result() for future in [pool.submit(call) for call in calls]]
+
+
+def queued_on_project_lock(factory, project, *calls):
+    """Each call reaches the project lock, in this order, before any of them may continue."""
+    with factory() as db, factory() as monitor, ThreadPoolExecutor(max_workers=len(calls)) as pool:
+        db.execute(text("SELECT id FROM projects WHERE id = :id FOR UPDATE"), {"id": project})
+        futures = []
+        try:
+            for call in calls:
+                futures.append(pool.submit(call))
+                deadline = time.monotonic() + 20
+                while monitor.execute(text("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")).scalar() < len(futures):
+                    monitor.rollback()
+                    assert time.monotonic() < deadline and not futures[-1].done(), "the call never waited for the project lock"
+                    time.sleep(0.02)
+        finally:
+            db.rollback()
+        return [future.result() for future in futures]
 
 
 def settlements(factory, execution_id):
@@ -169,6 +189,86 @@ def test_postgres_disable_during_heartbeat_leaves_uncertain(postgres):
         assert db.get(m.Execution, ctx["execution"]).status == "uncertain"
 
 
+def assert_reconciled_once(factory, ctx, winner):
+    assert settlements(factory, ctx["execution"]) == 1
+    with factory() as db:
+        record = db.query(m.ExecutionReconciliation).one()
+        reservation = db.get(m.ExecutionReservation, ctx["execution"])
+        account = db.query(m.OrganizationExecutionAccount).one()
+        assert winner["id"] == record.id
+        assert record.amount_units == reservation.spent_units == account.spent_units
+        assert (reservation.state, reservation.active, account.reserved_units) == ("settled", False, 0)
+        assert db.get(m.Execution, ctx["execution"]).status == "uncertain"
+        assert db.query(m.ExecutionAttempt).filter_by(execution_id=ctx["execution"]).count() == 1
+
+
+def test_postgres_simultaneous_reconciliations_settle_once(postgres):
+    ctx = r.lapsed()
+    first, second = queued_on_project_lock(postgres, ctx["project"], lambda: r.reconcile(ctx, amount="0.25", key="first"),
+                                           lambda: r.reconcile(ctx, amount="0.5", key="second"))
+    assert sorted([first.status_code, second.status_code]) == [201, 409]
+    won, lost = sorted([first, second], key=lambda response: response.status_code)
+    assert lost.json()["detail"] == "execution_already_settled"
+    assert_reconciled_once(postgres, ctx, won.json())
+
+
+def test_postgres_simultaneous_replay_returns_one_reconciliation(postgres):
+    ctx = r.lapsed()
+    first, second = queued_on_project_lock(postgres, ctx["project"], *[lambda: r.reconcile(ctx)] * 2)
+    assert (first.status_code, second.status_code) == (201, 201) and first.json() == second.json()
+    assert_reconciled_once(postgres, ctx, first.json())
+
+
+@pytest.mark.parametrize("report_first", [True, False])
+def test_postgres_late_report_never_settles_beside_a_reconciliation(postgres, report_first):
+    ctx = r.lapsed()
+    calls = [lambda: t.finish(ctx, ctx["lease"], t.report(amount="0.75")), lambda: r.reconcile(ctx, amount="0.25")]
+    responses = queued_on_project_lock(postgres, ctx["project"], *(calls if report_first else calls[::-1]))
+    late, done = responses if report_first else responses[::-1]
+    assert (late.status_code, late.json()["detail"], done.status_code) == (409, "execution_already_terminal", 201)
+    assert done.json()["amount_usd"] == "0.25000000"
+    assert_reconciled_once(postgres, ctx, done.json())
+    with postgres() as db:
+        assert db.query(m.ExecutionLateReport).count() == 1
+
+
+@pytest.mark.parametrize("report_first", [True, False])
+def test_postgres_reconciliation_never_beats_an_active_runner(postgres, report_first):
+    ctx = t.setup()
+    lease = t.leased(ctx)
+    calls = [lambda: t.finish(ctx, lease, t.report()), lambda: r.reconcile(ctx, amount="0.25")]
+    responses = queued_on_project_lock(postgres, ctx["project"], *(calls if report_first else calls[::-1]))
+    done, refused = responses if report_first else responses[::-1]
+    assert (done.status_code, refused.status_code) == (200, 409)
+    assert refused.json()["detail"] in {"execution_not_uncertain", "execution_lease_may_be_active"}
+    assert settlements(postgres, ctx["execution"]) == 1
+    with postgres() as db:
+        assert db.get(m.ExecutionReservation, ctx["execution"]).spent_units == 12345678
+        assert db.query(m.ExecutionReconciliation).count() == 0
+
+
+@pytest.mark.parametrize("demoted", ["member", None])
+def test_postgres_owner_demoted_while_waiting_cannot_reconcile(postgres, demoted):
+    ctx = r.lapsed()
+    with postgres() as db, ThreadPoolExecutor(max_workers=1) as pool:
+        db.execute(text("SELECT id FROM projects WHERE id = :id FOR UPDATE"), {"id": ctx["project"]})
+        future = pool.submit(lambda: r.reconcile(ctx))
+        time.sleep(0.5)
+        assert not future.done()
+        db.add(m.User(id="heir", email="heir@example.com", name="Heir"))
+        db.flush()
+        db.add(m.Membership(user_id="heir", organization_id=ctx["org"], role="owner"))
+        membership = db.get(m.Membership, ("user", ctx["org"]))
+        if demoted:
+            membership.role = demoted
+        else:
+            db.delete(membership)
+        db.commit()
+        refused = future.result()
+    assert refused.status_code == (403 if demoted else 401)
+    assert settlements(postgres, ctx["execution"]) == 0
+
+
 @pytest.mark.parametrize("dialect", ["sqlite", "postgresql"])
 def test_runner_lease_migration_round_trip_refuses_evidence_loss(dialect, tmp_path):
     url, schema, admin, options = f"sqlite:///{tmp_path / 'leases.db'}", None, None, {}
@@ -250,6 +350,18 @@ def test_runner_lease_migration_round_trip_refuses_evidence_loss(dialect, tmp_pa
         assert refused.returncode != 0 and "runner_leases_downgrade_requires_empty_tables" in refused.stderr
         with engine.connect() as conn:
             assert conn.execute(text("SELECT state FROM execution_leases")).scalar_one() == "expired"
+        assert alembic("upgrade", "head").returncode == 0
+        with engine.begin() as conn:
+            conn.execute(text("INSERT INTO execution_reconciliations (id, execution_id, project_id, amount_units, reason, created_by, created_at)"
+                              " VALUES ('rec', 'x', 'p', 0, 'checked', 'u', :now)"), {"now": now})
+        for statement in ("UPDATE execution_reconciliations SET reason='changed'", "DELETE FROM execution_reconciliations"):
+            with pytest.raises(Exception, match="immutable_task_resource"), engine.begin() as conn:
+                conn.execute(text(statement))
+        refused = alembic("downgrade", "0024_trace_retention")
+        assert refused.returncode != 0 and "execution_reconciliations_downgrade_requires_empty_table" in refused.stderr
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT reason FROM execution_reconciliations")).scalar_one() == "checked"
+        assert evidence() == expected
     finally:
         engine.dispose()
         if schema:

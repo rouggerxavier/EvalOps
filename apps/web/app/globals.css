@@ -7679,6 +7679,12 @@ table.t tbody tr.is-flagged:hover { background: rgb(239 93 93 / 0.1); }
   font: inherit;
 }
 
+.ops-shell .ops-form input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  min-height: 16px;
+}
+
 .ops-shell .ops-form textarea {
   min-height: 96px;
   resize: vertical;

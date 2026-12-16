@@ -32,6 +32,14 @@ export async function planOperation(_previous: { error?: string }, form: FormDat
       await taskWrite(`/executions/${encodeURIComponent(id)}/cancel`, {}, operation);
       revalidatePath(`${base}/${id}`);
       return {};
+    } else if (intent === "reconcile") {
+      const id = String(form.get("id"));
+      const execution = await taskRead<{ project_id: string }>(`/executions/${encodeURIComponent(id)}`);
+      if (execution.project_id !== resolved.project_id) throw new Error("Execução não pertence ao projeto.");
+      const amount = String(form.get("amount")).trim().replace(",", ".");
+      await taskWrite(`/executions/${encodeURIComponent(id)}/reconciliation`, { amount_usd: amount, reason: String(form.get("reason")) }, operation);
+      revalidatePath(`${base}/${id}`);
+      return {};
     } else throw new Error("Operação inválida.");
   } catch (error) {
     return { error: sanitizeApiError(error instanceof Error ? error.message : "Falha ao gerenciar a execução.") };

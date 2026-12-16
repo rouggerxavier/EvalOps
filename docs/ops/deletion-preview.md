@@ -20,7 +20,7 @@ memberships, quando ela é o último owner e referências que exigem uma decisã
 antes da remoção ou anonimização da identidade.
 
 Leases ativos aparecem como trabalho em andamento. Leases, attempts, relatórios
-tardios e ledger entram no inventário e na contagem de registros protegidos
+tardios, conciliações e ledger entram no inventário e na contagem de registros protegidos
 contra DELETE. Execuções uncertain e reservas unknown continuam sinalizando
 possível gasto. O ledger impede exclusão direta de projeto/organização; a
 prévia informa essa dependência e não tenta contorná-la.

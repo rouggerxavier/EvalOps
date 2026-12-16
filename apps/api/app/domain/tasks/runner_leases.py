@@ -7,10 +7,10 @@ import hashlib
 import hmac
 import secrets
 from datetime import timedelta
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import HTTPException
-from pydantic import Field
+from pydantic import Field, StringConstraints
 
 from app import models as m
 from app.domain.services.audit_service import record_audit
@@ -18,7 +18,7 @@ from app.domain.tasks import execution_budget as budget
 from app.domain.tasks import execution_plans as plans
 from app.domain.tasks import service as s
 from app.domain.tasks.contracts import Contract, canonical_json, digest
-from app.domain.tasks.executions import ExecutionManifest, ReportedCost
+from app.domain.tasks.executions import ExecutionManifest, Money, ReportedCost
 from app.domain.tasks.runner_control import ExecutionPolicy, authenticate_runner
 from app.security import new_id
 from app.timestamps import server_timestamp
@@ -36,6 +36,12 @@ class RunnerReport(Contract):
     exit_reason: str = Field(min_length=1, max_length=2000)
     capture_status: Literal["complete", "partial", "uncertain"]
     cost: ReportedCost
+
+
+class Reconciliation(Contract):
+    amount_usd: Money
+    # PostgreSQL text cannot hold NUL.
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000, pattern=r"^[^\x00]+$")]
 
 
 def token_digest(raw):
@@ -92,7 +98,8 @@ def revalidate(db, execution):
     plan = db.get(m.ExecutionPlan, schedule.plan_id)
     manifest = ExecutionManifest.model_validate_json(plan.manifest_content)
     actor = plans.original_actor(db, execution, schedule)
-    policy_row, organization_row, _ = plans.approved(db, actor, execution.project_id, manifest, plan.runner_id)
+    policy_row, organization_row, _ = plans.approved(db, actor, execution.project_id, manifest, plan.runner_id,
+                                                     running=execution.status != "queued")
     s.load(db, actor, "execution", execution.id, permission="evaluate")
     reservation = db.get(m.ExecutionReservation, execution.id)
     if (reservation is None or reservation.state != "reserved" or not reservation.active
@@ -106,23 +113,15 @@ def revalidate(db, execution):
             or organization_account.reserved_units < reservation.reserved_units
             or local_account.reserved_units < reservation.reserved_units):
         raise HTTPException(409, "execution_reservation_unavailable")
+    if execution.status != "queued":
+        return  # admitted work keeps the reservation it was granted, whatever the limits are now
     policy = ExecutionPolicy.model_validate(policy_row.content)
     organization_policy = budget.OrganizationBudget.model_validate(organization_row.content)
-    if (execution.status == "queued" or organization_row.id != plan.organization_budget_revision_id) and (
-        organization_account.reserved_units + organization_account.spent_units > budget.units(organization_policy.monthly_budget_usd)
-    ):
+    if (organization_account.reserved_units + organization_account.spent_units > budget.units(organization_policy.monthly_budget_usd)
+            or local_account.reserved_units + local_account.spent_units > budget.units(policy.monthly_budget_usd)):
         raise HTTPException(402, "execution_budget_exceeded")
-    if (execution.status == "queued" or policy_row.id != plan.policy_revision_id) and (
-        local_account.reserved_units + local_account.spent_units > budget.units(policy.monthly_budget_usd)
-    ):
-        raise HTTPException(402, "execution_budget_exceeded")
-    if (execution.status == "queued" or organization_row.id != plan.organization_budget_revision_id) and (
-        budget.active_slots(db, organization_id=project.organization_id) > organization_policy.max_parallel
-    ):
-        raise HTTPException(429, "execution_parallel_limit")
-    if (execution.status == "queued" or policy_row.id != plan.policy_revision_id) and (
-        budget.active_slots(db, project_id=project.id) > policy.max_parallel
-    ):
+    if (budget.active_slots(db, organization_id=project.organization_id) > organization_policy.max_parallel
+            or budget.active_slots(db, project_id=project.id) > policy.max_parallel):
         raise HTTPException(429, "execution_parallel_limit")
 
 
@@ -341,3 +340,50 @@ def complete(db, execution_id, attempt_id, raw_key, raw_token, report):
     record_attempt(db, execution, lease, report.model_dump(mode="json"), "runner_report", warnings)
     runner_audit(db, execution.project_id, "execution.completed", execution.id, lease.runner_id, status=report.status)
     return completion(lease, execution)
+
+
+def owned_execution(db, actor, execution_id):
+    """Owner only, and no source check: a restricted source is one of the ways an execution becomes uncertain."""
+    if actor.user_id is None:
+        raise HTTPException(403, "forbidden")
+    execution = db.get(m.Execution, execution_id)
+    if execution is None:
+        raise HTTPException(404, "not_found")
+    s.project_access(db, actor, execution.project_id, "admin")
+    return execution
+
+
+def reconciliation(db, actor, execution_id):
+    owned_execution(db, actor, execution_id)
+    return db.query(m.ExecutionReconciliation).filter_by(execution_id=execution_id).one_or_none()
+
+
+def reconcile(db, actor, request, execution_id, payload):
+    """Close an unknown charge with the owner's declared cost; nothing that was already recorded changes."""
+    project_id = owned_execution(db, actor, execution_id).project_id
+
+    def operation():  # s.write holds the project lock, shared with every runner route
+        budget.lock_organization(db, db.get(m.Project, project_id).organization_id)
+        plans.authorization(db, actor, request, project_id)
+        s.project_access(db, actor, project_id, "admin")
+        expire_lapsed(db, project_id)
+        reservation = db.get(m.ExecutionReservation, execution_id)
+        if reservation is None:
+            raise HTTPException(409, "execution_has_no_reservation")
+        # Disabling a runner closes the lease early, but its worker only learns that at the next heartbeat.
+        lease = db.get(m.ExecutionLease, execution_id)
+        if lease is not None and lease.state != "completed" and not is_lease_expired(db, lease, m.utcnow()):
+            raise HTTPException(409, "execution_lease_may_be_active")
+        if db.get(m.Execution, execution_id).status != "uncertain":
+            raise HTTPException(409, "execution_not_uncertain")
+        if reservation.state != "unknown":
+            raise HTTPException(409, "execution_already_settled")
+        budget.settle(db, reservation, amount=payload.amount_usd, actor_id=actor.id, attempt_id=lease.attempt_id if lease else None,
+                      measurement_source="owner_reconciliation", pricing_version="owner-declared@1")
+        reservation.active = False
+        row = m.ExecutionReconciliation(id=new_id("reconciliation"), execution_id=execution_id, project_id=project_id,
+            amount_units=budget.units(payload.amount_usd), reason=payload.reason, created_by=actor.id)
+        db.add(row)
+        return "reconciliation", row
+
+    return s.write(db, actor, request, project_id, payload.model_dump(mode="json"), operation)

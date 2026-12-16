@@ -61,14 +61,14 @@ def project_access(db, actor, project_id, permission="read"):
     return load_project(db, actor.user_id, project_id, "write" if permission == "evaluate" else permission)
 
 
-ADMIN_RESOURCE_KINDS = {"principal", "policy", "runner"}
+ADMIN_RESOURCE_KINDS = {"principal", "policy", "runner", "reconciliation"}
 
 RESOURCE_MODELS = {
     "plan": m.ExecutionPlan,
     "policy": m.ExecutionPolicyRevision, "runner": m.Runner,
     "dataset": m.Dataset, "item": m.DatasetItem, "snapshot": m.DatasetSnapshot,
     "model": m.ModelVersion, "predictions": m.PredictionSet, "evaluation": m.TaskEvaluation,
-    "execution": m.Execution, "execution_attempt": m.ExecutionAttempt,
+    "execution": m.Execution, "execution_attempt": m.ExecutionAttempt, "reconciliation": m.ExecutionReconciliation,
     "investigation": m.Investigation, "investigation_revision": m.InvestigationRevision, "trace": m.Trace,
     "principal": m.ServicePrincipal, "comparison": m.ExperimentRun, "experiment": m.Experiment,
 }
@@ -449,6 +449,12 @@ def serialize(row):
                                            "expires_at": moment(lease.expires_at), "ended_at": moment(lease.ended_at)} if lease else None}} if schedule else {}),
                 "attempts": [{"id": attempt.id, "attempt_number": attempt.attempt_number, "result_hash": attempt.result_hash,
                               "result": json.loads(attempt.result_content)} for attempt in attempts]}
+    if isinstance(row, m.ExecutionReconciliation):
+        from app.domain.tasks.execution_budget import usd
+        reserved = object_session(row).get(m.ExecutionReservation, row.execution_id).reserved_units
+        return {**common, "kind": "execution_reconciliation", "execution_id": row.execution_id,
+                "amount_usd": format(usd(row.amount_units), "f"), "reason": row.reason, "created_by": row.created_by,
+                "warnings": ["reported_cost_exceeds_reserved_limit"] if row.amount_units > reserved else []}
     if isinstance(row, m.ServicePrincipal):
         return {**common, "name": row.name, "owner_user_id": row.owner_user_id,
                 "disabled_at": server_timestamp(row.disabled_at).isoformat() if row.disabled_at else None}

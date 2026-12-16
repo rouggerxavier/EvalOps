@@ -31,9 +31,18 @@ export function ledgerSpend(budget: BudgetSummary, source?: string | null) {
 export function spend(execution: ImportedExecution) {
   const budget = execution.control?.budget;
   const cost = execution.attempts.at(-1)?.result.cost;
-  if (budget) return ledgerSpend(budget, cost?.measurement_source);
+  // A settled run whose attempt reported no cost was reconciled: the amount is the owner's word.
+  if (budget) return ledgerSpend(budget, cost && cost.state !== "provided" ? "owner_reconciliation" : cost?.measurement_source);
   if (!cost) return "Sem dados";
   return cost.state === "provided" ? reported(cost.amount_usd, cost.measurement_source) : unreportedCosts[cost.state];
+}
+
+/** Same rule as the API: an uncertain run with an open charge, and only after its worker can no longer hold the lease. */
+export function reconciliationState(execution: ImportedExecution, now = Date.now()): "open" | "wait" | null {
+  const lease = execution.control?.lease;
+  if (leaseLapsed(execution, now)) return "open";
+  if (execution.status !== "uncertain" || execution.control?.budget?.state !== "unknown") return null;
+  return lease && lease.state !== "completed" && Date.parse(lease.expires_at) > now ? "wait" : "open";
 }
 
 /** Why the outcome is open and what stays blocked; null when there is nothing uncertain to explain. */
@@ -41,14 +50,15 @@ export function uncertaintyNotes(execution: ImportedExecution, now = Date.now())
   const budget = execution.control?.budget;
   if (!budget) return null;
   if (leaseLapsed(execution, now)) return [
-    "O runner parou de renovar o lease. A execução passa a incerta no próximo contato de um runner ou ao solicitar o cancelamento.",
+    "O runner parou de renovar o lease. A execução passa a incerta no próximo contato de um runner, ao solicitar o cancelamento ou quando um owner registrar o custo.",
     `A reserva de USD ${budget.held_usd} continua retida e nenhuma chamada é repetida.`,
   ];
   if (budget.state === "unknown") return [
     ...(execution.status === "uncertain" ? ["O desfecho não foi confirmado: o trabalho pode ter começado e gerado cobrança."] : []),
     `O gasto é desconhecido, não zero. A reserva de USD ${budget.held_usd} continua retida.`,
     budget.slots_active ? "O slot de paralelismo também continua retido, porque o fim do isolamento não foi confirmado." : "O slot de paralelismo foi liberado pelo relatório do runner.",
-    "Nenhuma tentativa é repetida automaticamente. Repetir exige novo plano, nova admissão e orçamento disponível. Ainda não há conciliação pela interface.",
+    "Nenhuma tentativa é repetida automaticamente. Repetir exige novo plano, nova admissão e orçamento disponível.",
+    ...(execution.status === "uncertain" ? ["Um owner pode encerrar a pendência nesta página, informando o custo real."] : []),
   ];
   if (execution.status === "uncertain") return [`O desfecho não foi confirmado, mas o gasto informado de USD ${spend(execution)} foi registrado e a reserva foi liberada.`];
   return null;
