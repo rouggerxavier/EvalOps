@@ -52,6 +52,7 @@ _test_engine = create_engine(
     future=True,
     poolclass=NullPool,
     connect_args={"check_same_thread": False},
+    json_deserializer=_db.engine.dialect._json_deserializer,  # the one production uses
 )
 _TestSessionLocal = sessionmaker(
     bind=_test_engine,

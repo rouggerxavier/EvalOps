@@ -102,6 +102,7 @@ jobs:
           alembic check
           pytest -q tests/tasks/test_task_migration.py tests/tasks/test_offline_task_postgres.py tests/tasks/test_runner_leases_postgres.py
           pytest -q tests/organizations/test_deletion_preview.py -k pg_cost_periods
+          pytest -q tests/traces/test_trace_ingestion_databases.py
           pytest -q tests/traces/test_trace_retention.py tests/traces/test_trace_retention_concurrency.py tests/traces/test_trace_retention_migration.py
           pytest -q tests/organizations/test_deletion.py tests/organizations/test_deletion_concurrency.py tests/organizations/test_deletion_migration.py
       - name: Prove the fixture runner against PostgreSQL, Redis and a container without network

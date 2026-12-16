@@ -28,6 +28,8 @@ import os
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
+from app.broken_unicode import loads
+
 
 def _normalize_database_url(url: str) -> str:
     if url.startswith("sqlite:///./"):
@@ -43,7 +45,7 @@ def _normalize_database_url(url: str) -> str:
 DATABASE_URL = _normalize_database_url(os.getenv("DATABASE_URL", "sqlite:///./evalops.db"))
 
 connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
-engine = create_engine(DATABASE_URL, future=True, pool_pre_ping=True, connect_args=connect_args)
+engine = create_engine(DATABASE_URL, future=True, pool_pre_ping=True, connect_args=connect_args, json_deserializer=loads)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
 Base = declarative_base()
 
