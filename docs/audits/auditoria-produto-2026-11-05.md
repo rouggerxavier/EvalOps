@@ -304,7 +304,7 @@ Validação: 46 testes API, 256 web, typecheck/build e sete cenários Playwright
 20 testes web focados, typecheck e diffcheck, sem achados. Os testes de backend
 usam SQLite isolado e fila falsa; não houve provider ou Redis compartilhado.
 Não foi necessário PG para filtros por coluna/NULL/JOIN, sem mudança de JSON,
-índice ou migration. A [evidência D1](../ocultar-trace-2026-11-09.md) descreve
+índice ou migration. A [evidência D1](../ops/ocultar-trace.md) descreve
 limites e reprodução. Revisão e CI continuam gates antes do merge.
 
 ### Atualização em 2026-11-09: recuperação de senha

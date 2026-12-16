@@ -43,6 +43,6 @@ npm run build
 
 ## Quality Gate
 
-See [architecture, API and demonstration](../../docs/quality-gate.md). Unit tests
+See [architecture, API and demonstration](../../docs/ops/quality-gate.md). Unit tests
 exercise production TS/TSX through TypeScript transpilation, including rendering
 and server action behavior. `e2e/quality-gate.spec.ts` covers live review/pass/fail.
