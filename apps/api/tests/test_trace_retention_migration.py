@@ -1,6 +1,10 @@
 """0023→0024→0023→0024 keeps data; a transferred cost blocks the downgrade."""
+import os
+import subprocess
+import sys
 from datetime import datetime, timezone
 from decimal import Decimal
+from io import StringIO
 from pathlib import Path
 from uuid import uuid4
 
@@ -12,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 
 from retention_helpers import pg_target
 
+API_ROOT = Path(__file__).resolve().parents[1]
 INDEXES = {"traces": {"ix_traces_project_created_id"}, "spans": {"ix_spans_parent_span_id", "ix_spans_fallback_from_span_id"},
            "evaluation_sampling_jobs": {"ix_evaluation_sampling_jobs_run_id"}}
 
@@ -29,7 +34,7 @@ def test_trace_retention_migration_roundtrip(monkeypatch, tmp_path, dialect):
         with admin.begin() as conn:
             conn.execute(text(f'CREATE SCHEMA "{schema}"'))
     cfg = Config()
-    cfg.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "alembic"))
+    cfg.set_main_option("script_location", str(API_ROOT / "alembic"))
     engine = create_engine(target, connect_args={"options": f"-csearch_path={schema}"} if schema else {})
     try:
         monkeypatch.setenv("DATABASE_URL", target)
@@ -97,6 +102,73 @@ def test_trace_retention_migration_roundtrip(monkeypatch, tmp_path, dialect):
             with admin.begin() as conn:
                 conn.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
             admin.dispose()
+
+
+@pytest.fixture
+def pg_schema():
+    target, schema = pg_target(), "retention_migration_" + uuid4().hex
+    admin = create_engine(target)
+    with admin.begin() as conn:
+        conn.execute(text(f'CREATE SCHEMA "{schema}"'))
+    engine = create_engine(target, connect_args={"options": f"-csearch_path={schema}"})
+
+    def start(*args):  # a process of its own, like each API instance or a manual run
+        return subprocess.Popen([sys.executable, "-m", "alembic", *args], cwd=API_ROOT, text=True, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, env={**os.environ, "DATABASE_URL": target, "PGOPTIONS": f"-csearch_path={schema}"})
+
+    try:
+        yield engine, start
+    finally:
+        engine.dispose()
+        with admin.begin() as conn:
+            conn.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
+        admin.dispose()
+
+
+def finish(process):
+    output, _ = process.communicate(timeout=120)
+    return process.returncode, output
+
+
+def migration_state(engine):
+    with engine.connect() as conn:
+        invalid = conn.execute(text("SELECT count(*) FROM pg_index i JOIN pg_class c ON c.oid = i.indrelid "
+                                    "WHERE NOT i.indisvalid AND c.relnamespace = current_schema()::regnamespace")).scalar()
+        return conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one(), invalid
+
+
+def test_two_migrators_at_once_take_turns(pg_schema):
+    engine, start = pg_schema
+    results = [finish(process) for process in [start("upgrade", "0024_trace_retention") for _ in range(2)]]
+    assert [code for code, _ in results] == [0, 0], results
+    assert migration_state(engine) == ("0024_trace_retention", 0)
+    assert indexes(engine) == INDEXES
+
+
+def test_migration_gives_up_instead_of_queueing_behind_a_long_transaction(pg_schema):
+    engine, start = pg_schema
+    code, output = finish(start("upgrade", "0023_attempt_delete_guard"))
+    assert code == 0, output
+    with engine.connect() as reader:
+        reader.execute(text("SELECT count(*) FROM projects"))  # like a backup: the table stays locked until it ends
+        code, output = finish(start("upgrade", "0024_trace_retention"))
+        assert code != 0 and "LockNotAvailable" in output
+        assert migration_state(engine) == ("0023_attempt_delete_guard", 0)
+    code, output = finish(start("upgrade", "0024_trace_retention"))
+    assert code == 0, output
+    assert migration_state(engine) == ("0024_trace_retention", 0) and indexes(engine) == INDEXES
+
+
+def test_migration_can_be_written_as_sql(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://nobody@127.0.0.1:1/none")  # never connected to
+    sql = StringIO()
+    cfg = Config(output_buffer=sql)
+    cfg.set_main_option("script_location", str(API_ROOT / "alembic"))
+    command.upgrade(cfg, "0023_attempt_delete_guard:0024_trace_retention", sql=True)
+    for names in INDEXES.values():
+        for name in names:
+            assert f"CREATE INDEX CONCURRENTLY IF NOT EXISTS {name} " in sql.getvalue()
+    assert sql.getvalue().index("lock_timeout") < sql.getvalue().index("ALTER TABLE projects")
 
 
 def test_existing_development_database_gets_the_columns(monkeypatch, tmp_path):

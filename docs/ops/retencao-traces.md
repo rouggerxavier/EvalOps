@@ -68,7 +68,7 @@ python -m app.maintenance.cleanup --target trace-retention --apply --limit 1000 
 | --- | --- | --- |
 | `scanned` | Traces vencidos examinados | |
 | `deleted_rows` | Traces apagados, ou que seriam apagados na simulação | |
-| `skipped_busy` | Avaliação, amostragem, replay ou outra limpeza usa o trace agora | Nenhuma: a próxima limpeza tenta de novo |
+| `skipped_busy` | Avaliação, amostragem, replay, outra limpeza ou uma transação presa usa o trace agora | Nenhuma: a próxima limpeza tenta de novo |
 | `skipped_pending` | Replay em fila ou em execução | Se persistir por dias, veja [Replay travado](#replay-travado) |
 | `skipped_referenced` | Caso, investigação ou execução classificada cita o trace | Nenhuma: ele fica enquanto a citação existir |
 | `skipped_unsafe` | Dados que contradizem o projeto ou a organização do trace | Investigue os IDs de `unsafe_ids` (até 100) |
@@ -131,12 +131,18 @@ simultâneas dividem o trabalho e não duplicam custo. Um lote inicial todo ocup
 impede o avanço: a busca segue por cursor. Interromper o processo desfaz só o trace
 atual. No SQLite o lock vale dentro de um processo; com mais de um, use PostgreSQL.
 
+A limpeza espera no máximo 5 s por uma linha travada e então pula o trace, para não
+segurar o projeto. Conecte a API e os workers direto ao PostgreSQL ou por um pool em
+modo de sessão: o advisory lock não funciona com pool em modo de transação.
+
 ## Publicação
 
 1. Faça backup e aplique a `0024_trace_retention`. Os quatro índices são criados com
    `CONCURRENTLY`, sem bloquear a ingestão, e podem demorar em tabelas grandes. Se a
    criação for interrompida, rode `alembic upgrade head` de novo: índices inválidos
-   são refeitos.
+   são refeitos. As duas colunas precisam de um lock curto em `projects` e
+   `usage_counters`. Se uma transação longa, como um backup, impedir, a migration
+   desiste em 0,5 s com `LockNotAvailable` em vez de parar o tráfego. Rode-a de novo.
 2. Atualize a API e os workers, depois a web. Atualize **todas** as instâncias antes
    de ativar um prazo.
    Uma versão antiga ignora o custo transferido e conta menos gasto do que houve.
@@ -147,11 +153,11 @@ encolhem sozinhos. Depois de uma primeira limpeza grande, avalie `VACUUM (ANALYZ
 
 ## Rollback
 
-Desative a retenção dos projetos antes de voltar o código. O downgrade da 0024 é
-recusado com `trace_retention_downgrade_would_lose_evaluation_cost` se já houver custo
-transferido, porque o campo é o único registro desse gasto. Nesse caso mantenha o
-schema, que é aditivo, e volte só o código, ciente de que a versão antiga não soma
-esse custo no orçamento.
+Desative a retenção dos projetos e pare os workers antes de voltar o código. O
+downgrade da 0024 é recusado com `trace_retention_downgrade_would_lose_evaluation_cost`
+se já houver custo transferido, porque o campo é o único registro desse gasto. Nesse
+caso mantenha o schema, que é aditivo, e volte só o código, ciente de que a versão
+antiga não soma esse custo no orçamento.
 
 ## Provas
 

@@ -30,6 +30,9 @@ alembic current
 alembic downgrade -1
 ```
 
+No PostgreSQL, só um `alembic` roda por vez em cada banco: os outros esperam a vez
+por um advisory lock e depois não encontram nada a fazer.
+
 Banco criado antes por `create_all` (sem tabela `alembic_version`) não roda a
 baseline: marque-o com `alembic stamp 0001_baseline` e depois `alembic upgrade head`.
 

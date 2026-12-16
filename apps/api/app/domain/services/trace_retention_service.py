@@ -15,7 +15,8 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
-from sqlalchemy import Text, cast, delete, literal, or_, select, tuple_
+from sqlalchemy import Text, cast, delete, literal, or_, select, text, tuple_
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, aliased
 
 from app.domain.services.trace_lock_service import trace_execution_lock
@@ -40,6 +41,8 @@ from app.models import (
 from app.timestamps import server_timestamp
 
 WINDOW_SIZE = 500
+LOCK_WAIT_SECONDS = 5
+LOCK_NOT_AVAILABLE = "55P03"  # PostgreSQL SQLSTATE after lock_timeout
 
 # Outcomes of one trace; the DELETED/SKIPPED_* values are CleanupSummary counters.
 DELETED = "deleted_rows"
@@ -112,10 +115,12 @@ def _touches_other_owners(db: Session, trace, project: Project, runs) -> bool:
 def _delete_trace(db: Session, trace, run_ids: list[str]) -> None:
     """Children first, explicitly: SQLite only cascades when foreign keys are switched on."""
     if run_ids:  # only evaluations write trace notifications
-        db.execute(delete(Notification).where(
+        # Locked in id order, like "mark as read", so the two cannot deadlock.
+        notifications = db.scalars(select(Notification.id).where(
             Notification.project_id == trace.project_id,
             or_(Notification.meta["trace_id"].as_string() == trace.id, Notification.meta["run_id"].as_string().in_(run_ids)),
-        ), execution_options={"synchronize_session": False})
+        ).order_by(Notification.id).with_for_update()).all()
+        db.execute(delete(Notification).where(Notification.id.in_(notifications)), execution_options={"synchronize_session": False})
     spans = select(Span.id).where(Span.trace_id == trace.id)
     for model, condition in (
         (Event, Event.span_id.in_(spans)),
@@ -173,29 +178,44 @@ def purge_trace(db: Session, project_id: str, trace_id: str, now: datetime, *, d
     with trace_execution_lock(db, trace_id) as acquired:
         if not acquired:
             return SKIPPED_BUSY
-        # Evaluation runs only change under this lock. Missing counters are created in their own transaction:
-        # the insert locks the organization, which must never happen while this purge holds the project.
-        costs: dict[str, Decimal] = defaultdict(Decimal)
-        for run in _runs(db, trace_id):
-            if run.cost_usd:  # NULL is an unknown cost, and stays unknown
-                period = current_period(server_timestamp(run.created_at).astimezone(timezone.utc))
-                costs[period] += Decimal(str(run.cost_usd))
-        organization_id = db.query(Project.organization_id).filter(Project.id == project_id).scalar()
-        for period in sorted(costs) if organization_id else ():
-            get_or_create_counter(db, organization_id, period)
-        db.commit()
+        try:
+            return _purge_locked(db, project_id, trace_id, now)
+        except OperationalError as exc:
+            if getattr(exc.orig, "sqlstate", None) != LOCK_NOT_AVAILABLE:
+                raise
+            return SKIPPED_BUSY  # leaving the execution lock rolls back
 
-        outcome, trace, project, runs = _inspect(db, project_id, trace_id, now, lock=True)
-        if outcome != DELETED:
-            return outcome
-        _delete_trace(db, trace, [run.id for run in runs])
-        # Last: ingestion and other purges of the organization update the same counter row.
-        for period, cost in sorted(costs.items()):
-            db.query(UsageCounter).filter(
-                UsageCounter.organization_id == project.organization_id, UsageCounter.period == period
-            ).update(
-                {UsageCounter.purged_evaluation_cost_usd: UsageCounter.purged_evaluation_cost_usd + cost},
-                synchronize_session=False,
-            )
-        db.commit()
-        return DELETED
+
+def _purge_locked(db: Session, project_id: str, trace_id: str, now: datetime) -> str:
+    # Evaluation runs only change under the execution lock. Missing counters are created in their own transaction:
+    # the insert locks the organization, which must never happen while this purge holds the project.
+    costed_runs = _runs(db, trace_id)
+    costs: dict[str, Decimal] = defaultdict(Decimal)
+    for run in costed_runs:
+        if run.cost_usd:  # NULL is an unknown cost, and stays unknown
+            period = current_period(server_timestamp(run.created_at).astimezone(timezone.utc))
+            costs[period] += Decimal(str(run.cost_usd))
+    organization_id = db.query(Project.organization_id).filter(Project.id == project_id).scalar()
+    for period in sorted(costs) if organization_id else ():
+        get_or_create_counter(db, organization_id, period)
+    db.commit()
+
+    if db.get_bind().dialect.name == "postgresql":
+        # While this waits for the trace it holds the project, which runners and settings need.
+        db.execute(text(f"SET LOCAL lock_timeout = '{LOCK_WAIT_SECONDS}s'"))
+    outcome, trace, project, runs = _inspect(db, project_id, trace_id, now, lock=True)
+    if outcome != DELETED:
+        return outcome
+    if set(runs) != set(costed_runs):
+        return SKIPPED_BUSY  # a writer without the execution lock: never delete a run whose cost was not counted
+    _delete_trace(db, trace, [run.id for run in runs])
+    # Last: ingestion and other purges of the organization update the same counter row.
+    for period, cost in sorted(costs.items()):
+        db.query(UsageCounter).filter(
+            UsageCounter.organization_id == project.organization_id, UsageCounter.period == period
+        ).update(
+            {UsageCounter.purged_evaluation_cost_usd: UsageCounter.purged_evaluation_cost_usd + cost},
+            synchronize_session=False,
+        )
+    db.commit()
+    return DELETED

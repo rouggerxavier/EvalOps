@@ -25,11 +25,14 @@ def upgrade() -> None:
         # and can be repeated after a failure, which leaves an invalid index behind.
         with op.get_context().autocommit_block():
             for name, table, columns in INDEXES:
-                if op.get_bind().execute(
+                if not op.get_context().as_sql and op.get_bind().execute(
                     sa.text("SELECT NOT indisvalid FROM pg_index WHERE indexrelid = to_regclass(:name)"), {"name": name}
                 ).scalar():
                     op.execute(f"DROP INDEX CONCURRENTLY {name}")
                 op.create_index(name, table, columns, postgresql_concurrently=True, if_not_exists=True)
+        # Fail instead of queueing: a waiting ALTER TABLE blocks every later query on the table. Below the default
+        # deadlock_timeout, so this migration gives way before an evaluation that locks both tables. Just run it again.
+        op.execute("SET LOCAL lock_timeout = '500ms'")
     else:
         for name, table, columns in INDEXES:
             op.create_index(name, table, columns)
@@ -45,6 +48,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    if op.get_bind().dialect.name == "postgresql":
+        op.execute("LOCK TABLE usage_counters")  # no purge may transfer cost between the check and the drop
     if op.get_bind().execute(
         sa.text("SELECT COUNT(*) FROM usage_counters WHERE purged_evaluation_cost_usd <> 0")
     ).scalar():

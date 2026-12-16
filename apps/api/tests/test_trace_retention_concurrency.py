@@ -48,16 +48,20 @@ def wait_until_blocked(env, running, waiting=1):
 
 
 @contextmanager
-def paused_purge(env, monkeypatch, trace_id):
+def paused_purge(env, monkeypatch, trace_id, *, after_delete=False):
     """Run a cleanup in a thread and stop it inside the transaction that deletes ``trace_id``."""
     entered, release = Event(), Event()
     original = retention._delete_trace
 
     def pause(db, trace, run_ids):
-        if trace.id == trace_id and not entered.is_set():
+        stop_here = trace.id == trace_id and not entered.is_set()
+        if after_delete:
+            original(db, trace, run_ids)
+        if stop_here:
             entered.set()
             assert release.wait(WAIT)
-        original(db, trace, run_ids)
+        if not after_delete:
+            original(db, trace, run_ids)
 
     monkeypatch.setattr(retention, "_delete_trace", pause)
     with ThreadPoolExecutor() as pool:
@@ -230,21 +234,90 @@ def test_saving_the_period_never_deadlocks_an_evaluation_and_the_purge(pg_env, m
     assert purged_costs(env) == {current_period(m.utcnow()): Decimal("0.1")}
 
 
-@pytest.mark.parametrize("path,body", [
-    ("/v1/traces/old/feedback", {"source": "human", "comment": "late"}),
-    ("/v1/traces/old/flags", {"reason": "other", "note": "late"}),
-    ("/v1/traces/bulk-flag", {"trace_ids": ["old"], "reason": "other", "note": "late"}),
+@pytest.mark.parametrize("method,path,body", [
+    ("POST", "/v1/traces/old/feedback", {"source": "human", "comment": "late"}),
+    ("POST", "/v1/traces/old/flags", {"reason": "other", "note": "late"}),
+    ("POST", "/v1/traces/bulk-flag", {"trace_ids": ["old"], "reason": "other", "note": "late"}),
+    ("DELETE", "/v1/traces/old", None),
 ])
-def test_writing_to_a_trace_being_purged_answers_not_found(pg_env, monkeypatch, path, body):
+def test_writing_to_a_trace_being_purged_answers_not_found(pg_env, monkeypatch, method, path, body):
     env = pg_env
     set_days(env, 30)
     add_trace(env, "old")
     with paused_purge(env, monkeypatch, "old") as (pool, running, release):
-        request = pool.submit(lambda: env.client.post(path, headers=headers(), json=body))
+        request = pool.submit(lambda: env.client.request(method, path, headers=headers(), json=body))
         wait_until_blocked(env, request)
         release.set()
         assert running.result(WAIT).deleted_rows == 1
         assert request.result(WAIT).status_code == 404
+
+
+def test_marking_notifications_read_while_they_are_purged(pg_env, monkeypatch):
+    env = pg_env
+    set_days(env, 30)
+    add_trace(env, "old", costs=[(NOW, "0.1"), (NOW, "0.2")])
+    with paused_purge(env, monkeypatch, "old", after_delete=True) as (pool, running, release):
+        request = pool.submit(lambda: env.client.post("/v1/projects/p1/notifications/mark-read", headers=headers(),
+                                                      json={"ids": ["old-run1-notice", "old-run2-notice"]}))
+        wait_until_blocked(env, request)
+        release.set()
+        assert running.result(WAIT).deleted_rows == 1
+        response = request.result(WAIT)
+    assert (response.status_code, response.json()) == (200, {"updated": 0})
+
+
+def test_purge_locks_notifications_in_id_order(pg_env):
+    """The same order as "mark as read": with opposite orders, two notifications of one trace would deadlock."""
+    env = pg_env
+    set_days(env, 30)
+    add_trace(env, "old", costs=[(NOW, "0.1"), (NOW, "0.2")])
+    with env.factory() as db:  # the new row version goes after the second one, so a plain scan finds it last
+        db.execute(text("UPDATE notifications SET title = 'x' WHERE id = 'old-run1-notice'"))
+        db.commit()
+    with env.factory() as reader, ThreadPoolExecutor() as pool:
+        reader.execute(text("SELECT id FROM notifications WHERE id = 'old-run1-notice' FOR UPDATE"))
+        running = pool.submit(purge, env)
+        wait_until_blocked(env, running)
+        reader.execute(text("SELECT id FROM notifications WHERE id = 'old-run2-notice' FOR UPDATE NOWAIT"))
+        reader.commit()
+        assert running.result(WAIT).deleted_rows == 1
+
+
+def test_trace_held_by_a_stuck_transaction_is_skipped_and_frees_the_project(pg_env, monkeypatch):
+    env = pg_env
+    monkeypatch.setattr(retention, "LOCK_WAIT_SECONDS", 1)
+    set_days(env, 30)
+    add_trace(env, "held", costs=[(NOW, "0.1")])
+    add_trace(env, "free", age_days=99, costs=[(NOW, "0.2")])
+    with env.factory() as stuck:
+        stuck.execute(text("SELECT id FROM traces WHERE id = 'held' FOR UPDATE"))
+        summary = purge(env)  # returns while the other transaction is still open
+        assert (summary.skipped_busy, summary.deleted_rows, summary.errors) == (1, 1, 0)
+        stuck.execute(text("SELECT id FROM projects WHERE id = 'p1' FOR UPDATE NOWAIT"))
+    assert advisory_locks(env) == 0
+    assert purge(env).deleted_rows == 1
+    assert purged_costs(env) == {"2026-03": Decimal("0.3")}
+
+
+def test_run_written_without_the_execution_lock_is_never_deleted_uncounted(pg_env, monkeypatch):
+    env = pg_env
+    set_days(env, 30)
+    add_trace(env, "old", costs=[(NOW, "0.1")])
+    original = retention.get_or_create_counter
+
+    def intruder(db, *args, **kwargs):
+        with env.factory() as other:
+            other.add(m.EvaluationRun(id="intruder", project_id="p1", trace_id="old", rubric_id="r-p1", rubric_version=2,
+                                      triggered_by="test", status="completed", cost_usd=Decimal("0.5"), created_at=NOW))
+            other.commit()
+        return original(db, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(retention, "get_or_create_counter", intruder)
+        summary = purge(env)
+    assert (summary.skipped_busy, summary.deleted_rows, summary.errors) == (1, 0, 0)
+    assert purge(env).deleted_rows == 1
+    assert purged_costs(env) == {"2026-03": Decimal("0.6")}
 
 
 @pytest.mark.parametrize("first", ["citation", "purge"])

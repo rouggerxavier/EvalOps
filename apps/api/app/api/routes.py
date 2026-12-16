@@ -17,7 +17,7 @@ from app.domain.services.rag_service import rag_filter_predicate as _rag_filter_
 from app.domain.services.audit_service import record_audit
 from app.domain.services.trace_ingest_service import ingest_trace_batch
 from app.models import EvaluationRun, Event, HumanFeedback, Membership, Notification, Organization, Project, Span, Trace, TraceFlag, User, utcnow
-from app.ownership import get_owned_project, project_access, trace_access
+from app.ownership import get_owned_project, hold_trace, project_access, trace_access
 from app.schemas import (
     AttentionResponse,
     ApiKeyCreate,
@@ -454,7 +454,7 @@ def mark_project_notifications_read(
         .filter(Notification.project_id == project.id, Notification.read_at.is_(None))
         .filter(Notification.id.in_(payload.ids))
     )
-    rows = query.all()
+    rows = query.order_by(Notification.id).with_for_update().all()  # the trace purge deletes them in the same order
     for row in rows:
         row.read_at = now
         db.add(row)
@@ -817,6 +817,7 @@ def delete_trace(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> None:
+    hold_trace(db, trace)
     trace.deleted_at = utcnow()
     db.add(trace)
     record_audit(
