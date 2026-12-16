@@ -123,6 +123,25 @@ export type Project = {
 
 export type TraceRetention = { current_days: number | null; as_of: string; cutoff: string | null };
 
+/** Only what the page shows of the deletion inventory. */
+export type DeletionPreview = {
+  execution_available: boolean;
+  resource_counts: Record<string, number>;
+  pending: { code: string; count: number }[];
+  kept_counts: Record<string, number>;
+};
+
+export type DeletionJob = {
+  deletion_id: string;
+  scope: "project" | "organization";
+  target_id: string;
+  status: "requested" | "running" | "blocked" | "cancelled" | "completed";
+  reason: string | null;
+  deleted_rows: number;
+  requested_at: string;
+  completed_at: string | null;
+};
+
 /** The page only previews a real period; turning retention off has nothing to forecast. */
 export type TraceRetentionPreview = TraceRetention & { cutoff: string; proposed_days: number; eligible_traces: number; excluded_scopes: string[] };
 

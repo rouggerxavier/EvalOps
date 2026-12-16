@@ -19,6 +19,13 @@
   `POST /v1/executions/{id}/reconciliation`. It settles the budget hold once, in
   its original period, and frees the slot. The execution, its attempt, and late
   reports do not change. See [runner leases](docs/ops/runner-leases.md).
+- Owners can permanently delete a project or an organization in Settings or
+  through `/v1/projects/{id}/deletion` and `/v1/organizations/{id}/deletion`,
+  after a preview and typing the slug. It closes at once, and the worker deletes
+  the content in resumable batches. The financial record and the rows the
+  database protects stay. There is no undo. See the
+  [deletion runbook](docs/ops/exclusao-projeto-org.md).
+- A signed-in user with no open project can create one at `/app`.
 
 ### Changed
 
@@ -30,8 +37,16 @@
   tool call, or token limits still interrupts it, and so does disabling the
   policy, the budget, or the runner, or revoking its credential.
 - The monthly judge budget uses UTC month bounds on every database and keeps
-  counting the known cost of evaluations deleted by trace retention.
-- `python -m app.maintenance.cleanup` has the `trace-retention` target, and
+  counting the known cost of evaluations and experiments that were deleted.
+- Archived projects refuse writes that were already authorized, replays, and
+  their runners. Reading their traces with a personal session returns 404.
+- Audit entries about evaluations, flags, reruns, sampling retries, feedback and
+  new prompt or rubric versions carry the `project_id`. A bulk flag writes one entry per project.
+- The project and organization deletion previews return
+  `execution_available: true`, `pending` and `kept_counts`, and no longer report
+  `execution_contract_not_approved` or
+  `organization_finance_audit_policy_unresolved`.
+- `python -m app.maintenance.cleanup` has the `trace-retention` and `deletions` targets, and
   reports `skipped_busy`, `skipped_pending`, and `skipped_referenced`.
 - The worker writes the same structured JSON logs as the API. They now include
   the daily cleanup counts.
@@ -54,6 +69,11 @@
   concurrently. Upgrade every API and worker instance before enabling retention.
 - Migration `0025_execution_reconciliations` adds one table. Its downgrade is
   refused while the table has records.
+- Migration `0026_project_org_deletion` adds `organizations.archived_at`, the
+  `deletion_jobs` table and three indexes built concurrently, and writes the
+  `project_id` in older audit entries about traces. Upgrade every API and
+  worker instance before accepting the first deletion.
+- A relative `EVALOPS_EXPORTS_DIR` is now stored as an absolute path.
 
 ## 0.1.0
 

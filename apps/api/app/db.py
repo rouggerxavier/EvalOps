@@ -78,6 +78,9 @@ def ensure_schema_compatibility() -> None:
         if "membership_version" not in org_cols:
             with engine.begin() as conn:
                 conn.execute(text("ALTER TABLE organizations ADD COLUMN membership_version INTEGER NOT NULL DEFAULT 0"))
+        if "archived_at" not in org_cols:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE organizations ADD COLUMN archived_at DATETIME"))
 
     if "users" in tables:
         user_cols = {col["name"] for col in inspector.get_columns("users")}

@@ -40,7 +40,7 @@ Estado atual e proposta futura são separados. Auditorias históricas permanecem
 ## Implementação e operação existentes
 
 - [Quality Gate: contrato e demo](ops/quality-gate.md).
-- [Migrations](ops/database-migrations.md), [amostragem](ops/avaliacao-amostragem.md), [conta/senha](ops/conta-senha.md), [retenção de traces](ops/retencao-traces.md).
+- [Migrations](ops/database-migrations.md), [amostragem](ops/avaliacao-amostragem.md), [conta/senha](ops/conta-senha.md), [retenção de traces](ops/retencao-traces.md), [exclusão de projeto e organização](ops/exclusao-projeto-org.md).
 - [Autorização por membership](security/r1-membership-permissions.md).
 - [Integração sintética Grankasa](integrations/grankasa.md).
 - [Ocultação de traces](ops/ocultar-trace.md).

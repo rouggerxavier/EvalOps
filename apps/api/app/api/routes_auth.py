@@ -127,25 +127,18 @@ def _user_dict(user: User) -> dict:
 
 
 def _default_workspace_for_user(db: Session, user: User) -> WorkspaceOut | None:
-    membership = (
-        db.query(Membership)
-        .filter(Membership.user_id == user.id)
-        .order_by(Membership.created_at.asc())
+    # The oldest membership that still has an active project: deleting one project must not lock the user out of the rest.
+    row = (
+        db.query(Organization, Project)
+        .join(Membership, Membership.organization_id == Organization.id)
+        .join(Project, Project.organization_id == Organization.id)
+        .filter(Membership.user_id == user.id, Organization.archived_at.is_(None), Project.archived_at.is_(None))
+        .order_by(Membership.created_at, Project.created_at)
         .first()
     )
-    if membership is None:
+    if row is None:
         return None
-    org = db.get(Organization, membership.organization_id)
-    if org is None:
-        return None
-    project = (
-        db.query(Project)
-        .filter(Project.organization_id == org.id, Project.archived_at.is_(None))
-        .order_by(Project.created_at.asc())
-        .first()
-    )
-    if project is None:
-        return None
+    org, project = row
     return WorkspaceOut(
         org_id=org.id,
         org_slug=org.slug,

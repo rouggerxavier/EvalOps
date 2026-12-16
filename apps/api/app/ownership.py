@@ -71,6 +71,9 @@ def load_trace(db: Session, actor: Actor, trace_id: str, permission: str = "read
         if trace.project_id != actor.id:
             raise _not_found()
     else:
+        project = db.get(Project, trace.project_id)
+        if not project or project.archived_at is not None:
+            raise _not_found()
         ensure_org_membership(db, actor, trace.organization_id, permission)
     return trace
 

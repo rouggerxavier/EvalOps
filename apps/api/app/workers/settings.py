@@ -10,6 +10,7 @@ from typing import Any
 from app.config import redis_url, worker_concurrency
 from app.domain.services.trace_lock_service import JOB_MAX_TRIES
 from app.logging_config import configure_logging
+from app.workers.deletion_worker import run_deletions_job
 from app.workers.evaluation_worker import evaluate_trace_job
 from app.workers.maintenance_worker import maintenance_cleanup_job, maintenance_hour, maintenance_timezone
 from app.workers.password_recovery_worker import send_password_reset_job
@@ -48,6 +49,7 @@ def _cron_jobs() -> list:
     return [
         cron(maintenance_cleanup_job, hour=maintenance_hour(), minute=0),
         cron(dispatch_sampling_job, minute=set(range(60))),
+        cron(run_deletions_job, minute=set(range(60))),
     ]
 
 

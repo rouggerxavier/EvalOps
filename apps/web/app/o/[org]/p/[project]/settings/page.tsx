@@ -1,5 +1,6 @@
 import { MembershipManagement } from "./membership-management";
 import { TraceRetention } from "./trace-retention";
+import { Deletion } from "./deletion";
 import { getSession } from "@/lib/auth";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 
@@ -138,7 +139,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
       <header className="page-header">
         <div>
           <h1 className="page-header__title">Ajustes</h1>
-          <p className="page-header__subtitle">Avaliação automática, Quality Gate, retenção de traces, projeto, plano e membros da organização.</p>
+          <p className="page-header__subtitle">Avaliação automática, Quality Gate, retenção de traces, projeto, plano, membros da organização e exclusão.</p>
         </div>
       </header>
 
@@ -239,6 +240,10 @@ export default async function SettingsPage({ params, searchParams }: Props) {
         </div>
       </div>
       {management}
+      {resolved.membership?.permissions.includes("destructive") ? <div className="grid-2-eq ops-settings-grid" style={{ marginTop: 24 }}>
+        <Deletion scope="project" targetId={resolved.project_id} slug={project} />
+        <Deletion scope="organization" targetId={resolved.org_id} slug={org} />
+      </div> : null}
     </div>
   );
 }

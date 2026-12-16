@@ -23,7 +23,7 @@ def test_existing_sqlite_organization_gets_membership_version(monkeypatch, tmp_p
     db.ensure_schema_compatibility()
     with engine.connect() as conn:
         assert conn.execute(text("SELECT membership_version FROM organizations WHERE id='old'")).scalar() == 0
-        assert len(inspect(conn).get_columns("organizations")) == 5
+        assert len(inspect(conn).get_columns("organizations")) == 6
     engine.dispose()
 
 

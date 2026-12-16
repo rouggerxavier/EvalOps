@@ -50,6 +50,8 @@ BODIES = {
         "days": 30, "expected_current_days": None, "confirm_historical_deletion": True,
     },
     ("POST", "/v1/projects/{project_id}/api-keys"): {"name": "New key", "environment": "prod"},
+    ("POST", "/v1/projects/{project_id}/deletion"): {"confirm_slug": "project"},
+    ("POST", "/v1/organizations/{org_id}/deletion"): {"confirm_slug": "org"},
     ("POST", "/v1/projects/{project_id}/notifications/mark-read"): {"ids": ["notification"]},
     ("POST", "/v1/traces"): {"traces": []},
     ("POST", "/v1/projects/{project_id}/rubrics"): {"yaml_source": "unused"},
@@ -166,7 +168,7 @@ def test_every_http_route_has_a_reviewed_permission_and_auth_contract():
         ("POST", "/v1/auth/forgot-password"), ("POST", "/v1/auth/reset-password"),
         ("POST", "/v1/invitations/accept"),
         ("POST", "/v1/auth/change-password"), ("POST", "/v1/auth/logout"), ("GET", "/v1/auth/session"),
-        ("GET", "/v1/me"), ("GET", "/v1/auth/me/deletion-preview"), ("GET", "/v1/organizations"), ("POST", "/v1/organizations"),
+        ("GET", "/v1/me"), ("GET", "/v1/auth/me/deletion-preview"), ("GET", "/v1/deletions/{deletion_id}"), ("GET", "/v1/organizations"), ("POST", "/v1/organizations"),
         ("GET", "/v1/judges/cli"), ("GET", "/health/liveness"), ("GET", "/health/readiness"),
     }
     assert {r["permission"] for r in ROUTES} <= {"read", "write", "admin", "destructive", "own-contract"}

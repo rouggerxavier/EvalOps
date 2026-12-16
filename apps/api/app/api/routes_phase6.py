@@ -92,9 +92,8 @@ def _create_feedback(payload: HumanFeedbackCreate, trace: Trace, actor: Actor, d
             action="feedback.created",
             target_type="trace",
             target_id=trace.id,
-            payload={"feedback_id": row.id, **(
-                {"actor_type": "api_key", "project_id": actor.id} if isinstance(actor, Project) else {}
-            )},
+            payload={"feedback_id": row.id, "project_id": trace.project_id,
+                     **({"actor_type": "api_key"} if isinstance(actor, Project) else {})},
         )
     )
     db.commit()

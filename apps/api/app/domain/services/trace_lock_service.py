@@ -8,6 +8,8 @@ from threading import Lock
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.domain.services.closed_target_guard import writes_to_closed_targets
+
 _sqlite_lock = Lock()
 # ARQ WorkerSettings.max_tries: busy jobs settle on this try instead of being silently dropped.
 JOB_MAX_TRIES = 5
@@ -21,6 +23,17 @@ def busy_retry_delay(ctx: dict) -> int | None:
 
 @contextmanager
 def trace_execution_lock(db: Session, trace_id: str | list[str] | tuple[str, ...]):
+    """Yields whether every trace was free. A deletion waits for this lock, so its holder may still record results."""
+    with _lock(db, trace_id) as acquired:
+        if not acquired:
+            yield False
+            return
+        with writes_to_closed_targets(db):
+            yield True
+
+
+@contextmanager
+def _lock(db: Session, trace_id: str | list[str] | tuple[str, ...]):
     trace_ids = sorted(set([trace_id] if isinstance(trace_id, str) else trace_id))
     if db.get_bind().dialect.name == "postgresql":
         # Session lock survives preflight commits on the same connection: one pool slot per job.

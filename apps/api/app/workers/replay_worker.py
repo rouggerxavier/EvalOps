@@ -28,7 +28,7 @@ from app.domain.evaluators import llm_judge
 from app.domain.services.trace_lock_service import busy_retry_delay, trace_execution_lock
 from app.domain.services.usage_service import current_period, get_or_create_counter
 from app.infra.llm.pricing import estimate_judge_cost_usd, estimate_tokens, split_provider_model
-from app.models import Span, Trace
+from app.models import Project, Span, Trace
 from app.security import new_id
 
 logger = logging.getLogger("evalops.worker.replay")
@@ -311,6 +311,11 @@ async def _replay_trace(db_factory, original_trace_id: str, new_trace_id: str) -
             set_replay_status(db, placeholder, "failed", error="original_trace_not_found")
             logger.error("replay.failed", extra={"trace_id": new_trace_id, "reason": "original_trace_not_found"})
             return {"status": "failed", "reason": "original_trace_not_found"}
+
+        project = db.get(Project, placeholder.project_id)
+        if project is None or project.archived_at is not None:
+            set_replay_status(db, placeholder, "failed", error="project_unavailable")
+            return {"status": "failed", "reason": "project_unavailable"}
 
         if (original.project_id != placeholder.project_id
                 or original.organization_id != placeholder.organization_id):

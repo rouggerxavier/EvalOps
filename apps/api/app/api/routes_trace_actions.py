@@ -134,7 +134,7 @@ def flag_trace(
         actor_user_id=user.id,
         target_type="trace",
         target_id=trace.id,
-        payload={"reason": payload.reason, "note": payload.note, "flag_id": flag.id},
+        payload={"project_id": trace.project_id, "reason": payload.reason, "note": payload.note, "flag_id": flag.id},
     )
     db.commit()
     db.refresh(flag)
@@ -165,7 +165,7 @@ def bulk_flag_traces(
     flags: list[TraceFlag] = []
     created_ids: list[str] = []
     skipped_ids: list[str] = []
-    org_ids: set[str] = set()
+    created_by_project: dict[tuple[str, str], list[str]] = defaultdict(list)
     traces = [load_trace(db, user.id, trace_id, "write") for trace_id in payload.trace_ids]
     for trace in traces:
         existing = _find_recent_flag(db, trace.id, user.id, payload.reason)
@@ -178,23 +178,25 @@ def bulk_flag_traces(
         db.add(flag)
         flags.append(flag)
         created_ids.append(trace.id)
-        org_ids.add(trace.organization_id)
-    if created_ids:
-        for org_id in org_ids:
-            record_audit(
-                db,
-                "trace.bulk_flagged",
-                organization_id=org_id,
-                actor_user_id=user.id,
-                target_type="trace",
-                target_id=created_ids[0],
-                payload={
-                    "trace_ids": created_ids,
-                    "skipped_dedup": skipped_ids,
-                    "reason": payload.reason,
-                    "note": payload.note,
-                },
-            )
+        created_by_project[(trace.organization_id, trace.project_id)].append(trace.id)
+    projects = {trace.id: trace.project_id for trace in traces}
+    # One record per project, so deleting a project removes its own and nothing else.
+    for (org_id, project_id), trace_ids in created_by_project.items():
+        record_audit(
+            db,
+            "trace.bulk_flagged",
+            organization_id=org_id,
+            actor_user_id=user.id,
+            target_type="trace",
+            target_id=trace_ids[0],
+            payload={
+                "project_id": project_id,
+                "trace_ids": trace_ids,
+                "skipped_dedup": [trace_id for trace_id in skipped_ids if projects[trace_id] == project_id],
+                "reason": payload.reason,
+                "note": payload.note,
+            },
+        )
     db.commit()
     for flag in flags:
         db.refresh(flag)
@@ -269,6 +271,7 @@ async def rerun_trace(
         target_type="trace",
         target_id=original_id,
         payload={
+            "project_id": trace.project_id,
             "new_trace_id": new_trace_id,
             "model": payload.model,
             "variables": payload.variables,

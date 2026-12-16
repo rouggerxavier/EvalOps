@@ -93,3 +93,6 @@ GET	/v1/organizations/{org_id}/deletion-preview	destructive	jwt
 GET	/v1/auth/me/deletion-preview	own-contract	jwt
 POST	/v1/projects/{project_id}/trace-retention/preview	destructive	jwt
 PUT	/v1/projects/{project_id}/trace-retention	destructive	jwt
+POST	/v1/projects/{project_id}/deletion	destructive	jwt
+POST	/v1/organizations/{org_id}/deletion	destructive	jwt
+GET	/v1/deletions/{deletion_id}	own-contract	jwt

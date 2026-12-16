@@ -49,7 +49,7 @@ def postgres():
     connection.execute.return_value.scalar.return_value = True
     engine = Mock(dialect=SimpleNamespace(name="postgresql"))
     engine.connect.return_value = connection
-    db = Mock(bind=engine)
+    db = Mock(bind=engine, info={})
     db.get_bind.side_effect = lambda: db.bind
     return db, engine, connection
 
