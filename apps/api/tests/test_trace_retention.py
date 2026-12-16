@@ -98,6 +98,30 @@ def test_every_table_that_hangs_from_a_trace_is_deleted_explicitly():
                         "human_feedback", "trace_flags"}
 
 
+def test_without_a_period_neither_the_cron_nor_the_cli_with_apply_deletes_a_trace(retention_env, monkeypatch, capsys):
+    env = retention_env
+    monkeypatch.setattr("app.db.SessionLocal", env.factory)
+    for project in ("p1", "p2", "pf"):  # as created: nobody set a period
+        add_trace(env, f"ancient-{project}", project=project, age_days=3650, costs=[(NOW, "1")])
+    add_trace(env, "hidden", age_days=3650, deleted_at=NOW)
+    with env.factory() as db:
+        assert {days for (days,) in db.query(m.Project.trace_retention_days)} == {None}
+    before = snapshot(env)
+
+    def run_everything():
+        totals = asyncio.run(maintenance_worker.maintenance_cleanup_job({"db_session_factory": env.factory}))
+        assert totals["errors"] == 0
+        for target in ("all", "trace-retention"):
+            assert cleanup.main(["--target", target, "--apply", "--json"]) == 0
+            summaries = {row["target"]: row for row in json.loads(capsys.readouterr().out)["summaries"]}
+            yield summaries["trace_retention"]["deleted_rows"], totals["deleted_rows"]
+
+    assert list(run_everything()) == [(0, 0), (0, 0)] and snapshot(env) == before
+    set_days(env, 30, "p2")  # the same runs do delete once one owner opts in, and only in that project
+    assert list(run_everything()) == [(0, 1), (0, 1)]
+    assert trace_ids(env) == {"ancient-p1", "ancient-pf", "hidden"}
+
+
 def test_cutoff_is_inclusive_and_hidden_traces_are_included(retention_env):
     env = retention_env
     set_days(env, 30)
