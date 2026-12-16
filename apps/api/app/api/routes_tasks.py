@@ -3,6 +3,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app import models as m
@@ -21,15 +22,18 @@ router = APIRouter(prefix="/v1")
 def task_db(request: Request, db: Session = Depends(get_db)):
     try:
         yield db
-        key_id = getattr(request.state, "api_key_id", None)
-        if key_id:
-            key = db.get(m.ApiKey, key_id)
-            if key:
-                key.last_used_at = m.utcnow()
         db.commit()
     except Exception:
         db.rollback()
         raise
+    key_id = getattr(request.state, "api_key_id", None)
+    key = db.get(m.ApiKey, key_id) if key_id else None
+    if key:
+        key.last_used_at = m.utcnow()
+        try:
+            db.commit()
+        except OperationalError:  # The request succeeded: a busy database must not turn it into an error.
+            db.rollback()
 
 
 class SnapshotRequest(BaseModel):

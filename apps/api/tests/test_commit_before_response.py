@@ -3,6 +3,7 @@ from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app import models as m
@@ -36,6 +37,24 @@ def test_revocation_is_not_confirmed_when_the_commit_fails(monkeypatch):
     with SessionLocal() as db:
         assert db.get(m.RunnerCredential, credential["id"]).revoked_at is None
     assert response.status_code == 500
+
+
+def test_failed_last_used_update_keeps_the_answer(monkeypatch):
+    headers, project, _ = h.bootstrap()
+    key, _, _ = h.key_for(headers, project, scopes=("read",))
+    commit, calls = Session.commit, []
+
+    def busy_after_the_first(session):
+        calls.append(session)
+        if len(calls) > 1:
+            raise OperationalError("UPDATE api_keys", {}, Exception("database is locked"))
+        commit(session)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Session, "commit", busy_after_the_first)
+        response = h.client.get(f"/v1/projects/{project}/capabilities", headers=key)
+    assert len(calls) == 2
+    assert response.status_code == 200
 
 
 def test_every_route_commits_before_the_response():

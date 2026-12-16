@@ -29,7 +29,7 @@
 
 ### Fixed
 
-- Task, runner, and execution endpoints now commit before they respond. Ten of
+- Task, runner, and execution endpoints now commit before they respond. Seven of
   them, including credential revocation, budget updates, cancellation, and
   runner completion, could report success and then fail to save the change.
 
