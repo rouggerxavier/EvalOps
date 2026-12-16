@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
+from sqlalchemy import event
 
 from app.db import Base, SessionLocal, engine
 from app.main import app
@@ -130,3 +131,28 @@ def test_trace_ingestion_partial_error_batch() -> None:
     assert body["ingested"] == 1
     assert len(body["errors"]) == 1
     assert body["errors"][0]["client_trace_id"] == "ct_bad"
+
+
+def test_ingestion_respects_foreign_keys_in_any_span_order():
+    """SQLite ignores foreign keys unless asked; PostgreSQL rejected every trace with events, or with a child first."""
+    def enforce(connection, _record):
+        connection.execute("PRAGMA foreign_keys=ON")
+
+    event.listen(engine, "connect", enforce)
+    try:
+        client = TestClient(app)
+        headers, _, api_key = _bootstrap_project_and_key(client)
+        payload = _trace_payload("child-first")
+        parent = payload["traces"][0]["spans"][0]
+        assert parent["events"]
+        child = {**parent, "client_span_id": "child", "parent_client_span_id": parent["client_span_id"],
+                 "fallback_from_client_span_id": parent["client_span_id"]}
+        payload["traces"][0]["spans"] = [child, parent]
+        body = client.post("/v1/traces", headers={"X-EvalOps-Key": api_key}, json=payload).json()
+        assert body["errors"] == []
+        spans = client.get(f"/v1/traces/{body['results'][0]['trace_id']}", headers=headers).json()["spans"]
+    finally:
+        event.remove(engine, "connect", enforce)
+    by_name = {bool(span["parent_span_id"]): span for span in spans}
+    assert by_name[True]["parent_span_id"] == by_name[True]["fallback_from_span_id"] == by_name[False]["id"]
+    assert all(len(span["events"]) == len(parent["events"]) for span in spans)

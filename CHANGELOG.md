@@ -53,6 +53,14 @@
 
 ### Fixed
 
+- On PostgreSQL, ingestion rejected every trace whose spans had events, and
+  every trace that listed a child span before its parent. The response was
+  `202` with the trace under `errors`, so check for traces that never arrived.
+- A trace whose text was cut in the middle of an emoji was accepted, but its
+  page and the project export then failed. Half an emoji is now stored and shown
+  as `�`, on every endpoint, and traces stored before this version open again.
+- Text with a NUL character returns `422 invalid_text` on PostgreSQL instead of
+  `500`, when the column cannot hold it.
 - Investigation, case, import, comparison, runner, prompt, rubric, and password
   recovery forms keep the typed text and the selections when saving fails.
   Before, they went back to their initial values.

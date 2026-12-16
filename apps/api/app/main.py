@@ -7,6 +7,7 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import inspect, text
+from sqlalchemy.exc import DataError
 
 from app.api.routes import router as v1_router
 from app.api.routes_auth import router as auth_router
@@ -26,6 +27,7 @@ from app.api.routes_investigations import router as investigations_router
 from app.api.routes_executions import router as executions_router
 from app.api.routes_runner_control import router as runner_control_router
 from app.api.routes_execution_plans import router as execution_plans_router
+from app.broken_unicode import replace_lone_surrogates
 from app.config import max_body_bytes
 from app.db import Base, SessionLocal, engine, ensure_schema_compatibility
 from app.logging_config import access_logger, configure_logging
@@ -116,6 +118,14 @@ async def _validation_error(request: Request, exc: RequestValidationError):
     return await request_validation_exception_handler(request, exc)
 
 
+@app.exception_handler(DataError)
+async def _unstorable_text(request: Request, exc: DataError):
+    # PostgreSQL text cannot hold NUL; the driver refuses the statement, so nothing was saved by it.
+    if "cannot contain NUL" not in str(exc.orig):
+        raise exc
+    return JSONResponse(status_code=422, content={"detail": "invalid_text"})
+
+
 def _route_template(request: Request) -> str | None:
     route = request.scope.get("route")
     if route is None:
@@ -154,6 +164,7 @@ async def body_size_limit(request: Request, call_next):
             content={"detail": "payload_too_large", "limit_bytes": limit},
         )
 
+    request._body = replace_lone_surrogates(body)  # what Starlette hands to the route
     return await call_next(request)
 
 

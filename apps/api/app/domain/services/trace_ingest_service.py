@@ -141,6 +141,7 @@ def _persist_trace(
     client_to_span: dict[str, str] = {}
     parent_refs: list[tuple[Span, str]] = []
     fallback_refs: list[tuple[Span, str]] = []
+    event_rows: list[Event] = []
     total_in = 0
     total_out = 0
     total_cost = Decimal("0")
@@ -216,7 +217,11 @@ def _persist_trace(
             )
             if do_redact:
                 redact_event(event_row)
-            db.add(event_row)
+            event_rows.append(event_row)
+
+    # PostgreSQL checks each reference as the row goes in: every span first, then what points to one.
+    db.flush()
+    db.add_all(event_rows)
 
     for span_row, parent_client_id in parent_refs:
         parent_id = client_to_span.get(parent_client_id)
