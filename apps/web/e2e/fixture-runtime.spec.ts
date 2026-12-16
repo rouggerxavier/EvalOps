@@ -9,6 +9,7 @@ import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test, expect } from "@playwright/test";
+import { formReady } from "./form";
 
 const API = process.env.E2E_API_BASE_URL ?? "http://127.0.0.1:18007/v1";
 const ROOT = resolve(__dirname, "../../..");
@@ -69,7 +70,7 @@ for (const width of [1280, 375]) {
         adapter: { ...ADAPTER, environment_digest: zero, runtime: "python:3.12-slim" }, initial_state_digest: sealed, fixture_digests: [sealed],
         limits: { max_cost_usd: "0.01", wall_time_s: 200, max_tool_calls: 2, max_tokens: 1000, max_parallel: 1 } };
       await page.goto(base);
-      await expect(page.getByLabel("Arquivo de plano JSON")).toBeEnabled();
+      await formReady(page.getByLabel("Arquivo de plano JSON"));
       await page.getByLabel("Arquivo de plano JSON").setInputFiles({ name: "plan.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ runner_id: runner.id, manifest })) });
       await page.getByRole("button", { name: "Selar plano", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Plano selado", exact: true })).toBeVisible();
