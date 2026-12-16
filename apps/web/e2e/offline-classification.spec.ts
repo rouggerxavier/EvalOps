@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { formReady } from "./form";
 const API = process.env.E2E_API_BASE_URL ?? "http://127.0.0.1:18007/v1";
 for (const width of [1280, 375]) {
   test(`classification shares server matrix and metrics at ${width}px`, async ({ page, context, request, baseURL }) => {
@@ -12,6 +13,7 @@ for (const width of [1280, 375]) {
     const base = `/o/${session.workspace.org_slug}/p/${session.workspace.project_slug}/evaluations/tasks`;
     await page.goto(`${base}/classification`);
     await expect(page.getByRole("heading", { name: "Classificação offline", exact: true })).toBeVisible();
+    await formReady(page.getByLabel("Dataset (slug)"));
     await page.getByLabel("Dataset (slug)").fill(`classes-${stamp}`);
     await page.getByLabel("Modelo", { exact: true }).fill("logistic");
     await page.getByLabel("Versão declarada").fill("v1");

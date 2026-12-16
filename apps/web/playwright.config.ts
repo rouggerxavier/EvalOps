@@ -6,15 +6,16 @@ export default defineConfig({
   testDir: "./e2e",
   testMatch: /.*\.spec\.ts$/,
   timeout: 30_000,
-  expect: { timeout: 5_000 },
+  // The quickstart stack runs `next dev`, which compiles each route on its first visit.
+  expect: { timeout: 15_000 },
   fullyParallel: false,
   retries: 0,
   reporter: [["list"]],
   use: {
     baseURL: BASE_URL,
     trace: "on-first-retry",
-    actionTimeout: 5_000,
-    navigationTimeout: 10_000,
+    actionTimeout: 15_000,
+    navigationTimeout: 30_000,
   },
   projects: [
     {

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { formReady } from "./form";
 const API = process.env.E2E_API_BASE_URL ?? "http://127.0.0.1:18007/v1";
 for (const width of [1280, 375]) {
   test(`sealed plan admission and cancellation at ${width}px`, async ({ page, context, request, baseURL }) => {
@@ -21,8 +22,7 @@ for (const width of [1280, 375]) {
     await context.addCookies([{ name: "evalops_session", value: session.token, url: baseURL!, httpOnly: true, sameSite: "Lax" }]);
     const base = `/o/${session.workspace.org_slug}/p/${session.workspace.project_slug}/evaluations`;
     await page.goto(`${base}/runners`);
-    // The button is enabled only after hydration; filling earlier leaves the default JSON after the typed text.
-    await expect(page.getByRole("button", { name: "Salvar budget da organização" })).toBeEnabled();
+    await formReady(page.getByLabel("Budget da organização JSON"));
     await page.getByLabel("Budget da organização JSON").fill(JSON.stringify({ enabled: true, monthly_budget_usd: "0.01", max_parallel: 1 }));
     await page.getByRole("button", { name: "Salvar budget da organização" }).click();
     await expect(page.getByRole("heading", { name: "Budget da organização", exact: true }).locator("..").getByText("Revisão 1.", { exact: false })).toBeVisible();
@@ -35,7 +35,7 @@ for (const width of [1280, 375]) {
       adapter: { id: "fixture", version: "1", environment_digest: hash, runtime: "fixture" }, initial_state_digest: hash, fixture_digests: [hash],
       limits: { max_cost_usd: "0.01", wall_time_s: 60, max_tool_calls: 2, max_tokens: 100, max_parallel: 1 } };
     await page.goto(`${base}/executions`);
-    await expect(page.getByLabel("Arquivo de plano JSON")).toBeEnabled();
+    await formReady(page.getByLabel("Arquivo de plano JSON"));
     await page.getByLabel("Arquivo de plano JSON").setInputFiles({ name: "plan.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ runner_id: runner.id, manifest })) });
     await page.getByRole("button", { name: "Selar plano", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Plano selado", exact: true })).toBeVisible();
