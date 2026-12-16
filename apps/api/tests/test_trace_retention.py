@@ -4,6 +4,7 @@ import json
 import logging
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from threading import Event
 
 import pytest
 from sqlalchemy import event
@@ -182,23 +183,40 @@ def test_worker_log_says_what_was_deleted_and_what_failed(retention_env, monkeyp
     assert messages["maintenance.cron_failed"].endswith("error=ZeroDivisionError")
 
 
-def test_worker_shutdown_stops_between_traces(retention_env, monkeypatch):
+def test_stopped_worker_loop_ends_the_purge_after_the_current_trace(retention_env, monkeypatch):
     env = retention_env
     set_days(env, 30)
     for index in range(3):
         add_trace(env, f"t{index}", age_days=100 - index)
-    original = retention._delete_trace
+    original_delete, original_totals = retention._delete_trace, maintenance_worker._totals
+    entered, release, finished = Event(), Event(), Event()
 
-    def stop_after_this_one(db, trace, run_ids):
-        original(db, trace, run_ids)
-        maintenance_worker.stopping.set()
+    def pause(db, trace, run_ids):
+        entered.set()
+        assert release.wait(15)
+        original_delete(db, trace, run_ids)
 
-    monkeypatch.setattr(retention, "_delete_trace", stop_after_this_one)
+    def totals(summaries):
+        finished.set()
+        return original_totals(summaries)
+
+    monkeypatch.setattr(retention, "_delete_trace", pause)
+    monkeypatch.setattr(maintenance_worker, "_totals", totals)
+    monkeypatch.setattr(maintenance_worker, "REPORT_AFTER_SECONDS", 0.05)
+
+    async def worker():
+        status = await maintenance_worker.maintenance_cleanup_job({"db_session_factory": env.factory})
+        assert await asyncio.to_thread(entered.wait, 15)
+        return status
+
+    loop = asyncio.new_event_loop()  # like arq, which stops its loop without waiting for the executor
     try:
-        totals = asyncio.run(maintenance_worker.maintenance_cleanup_job({"db_session_factory": env.factory}))
+        assert loop.run_until_complete(worker()) == {"status": "running"}
     finally:
-        maintenance_worker.stopping.clear()
-    assert totals["deleted_rows"] == 1 and trace_ids(env) == {"t1", "t2"}
+        loop.close()
+        release.set()
+    assert finished.wait(15)
+    assert trace_ids(env) == {"t1", "t2"}
 
 
 @pytest.mark.parametrize("stage", ["before-delete", "before-commit"])

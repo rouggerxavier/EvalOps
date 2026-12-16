@@ -82,7 +82,8 @@ export function TraceRetention({ org, project, projectId, currentDays }: Props) 
       </Card>
       {preview ? <dialog ref={dialog} className={styles.dialog} aria-labelledby="trace-retention-title" aria-describedby="trace-retention-impact"
         onCancel={(event) => { event.preventDefault(); if (!pending) setState({}); }}
-        onClose={() => setState({}) /* browsers may close on a repeated Escape even when cancel is prevented */}>
+        // Browsers may close on a repeated Escape even when cancel is prevented; a save result may already be in the state.
+        onClose={() => setState(({ preview: _closed, ...rest }) => rest)}>
         <h2 id="trace-retention-title">{deletesMore
           ? `Apagar traces após ${days(preview.proposed_days)}?`
           : `Guardar traces por ${days(preview.proposed_days)}?`}</h2>

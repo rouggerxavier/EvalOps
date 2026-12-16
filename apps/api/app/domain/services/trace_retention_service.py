@@ -174,7 +174,7 @@ def purge_trace(db: Session, project_id: str, trace_id: str, now: datetime, *, d
         if not acquired:
             return SKIPPED_BUSY
         # Evaluation runs only change under this lock. Missing counters are created in their own transaction:
-        # the insert locks the organization, which a configuration change locks before the project.
+        # the insert locks the organization, which must never happen while this purge holds the project.
         costs: dict[str, Decimal] = defaultdict(Decimal)
         for run in _runs(db, trace_id):
             if run.cost_usd:  # NULL is an unknown cost, and stays unknown

@@ -5,8 +5,8 @@ import asyncio
 import json
 import logging
 import os
+from collections.abc import Callable
 from datetime import datetime, timezone, tzinfo
-from threading import Event
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.maintenance.cleanup import _totals, cleanup_expired_traces, run_expired_rows
@@ -16,7 +16,6 @@ logger = logging.getLogger("evalops.worker.maintenance")
 DEFAULT_MAINTENANCE_HOUR = 3
 CLEANUP_BATCH_SIZE = 1000
 REPORT_AFTER_SECONDS = 240  # below arq's default job_timeout
-stopping = Event()  # set on worker shutdown: the process cannot exit before the cleanup thread ends
 
 
 def maintenance_timezone() -> tzinfo:
@@ -42,7 +41,7 @@ def maintenance_hour() -> int:
     return hour if 0 <= hour <= 23 else DEFAULT_MAINTENANCE_HOUR
 
 
-def _cleanup(db_factory) -> dict:
+def _cleanup(db_factory, should_stop: Callable[[], bool] = lambda: False) -> dict:
     # Bounded batches, each committed by the cleanup services, so a backlog never runs into job_timeout as one pass.
     now = datetime.now(timezone.utc)
     summaries = []
@@ -55,7 +54,7 @@ def _cleanup(db_factory) -> dict:
                 if not any(s.deleted_rows for s in batch):
                     break
             # Pages through its own windows and commits per trace: skipped traces do not end this pass.
-            summaries.append(cleanup_expired_traces(db, now=now, dry_run=False, should_stop=stopping.is_set))
+            summaries.append(cleanup_expired_traces(db, now=now, dry_run=False, should_stop=should_stop))
     except Exception as exc:
         # The job may be gone by now, so its result cannot be the only report.
         logger.error("maintenance.cron_failed error=%s", type(exc).__name__, extra={"event": "maintenance.cron_failed"})
@@ -70,7 +69,10 @@ async def maintenance_cleanup_job(ctx: dict) -> dict:
 
     A longer timeout here would also delay the crash recovery of every other job, which arq derives from the largest one.
     """
-    work = asyncio.get_running_loop().run_in_executor(None, _cleanup, ctx["db_session_factory"])
+    loop = asyncio.get_running_loop()
+    # The process cannot exit before this thread ends. A stopped loop covers every way out, on_shutdown does not:
+    # arq skips it when Redis is unreachable.
+    work = loop.run_in_executor(None, _cleanup, ctx["db_session_factory"], lambda: not loop.is_running())
     done, _ = await asyncio.wait({work}, timeout=REPORT_AFTER_SECONDS)
     if done:
         return work.result()

@@ -11,7 +11,7 @@ from app.config import redis_url, worker_concurrency
 from app.domain.services.trace_lock_service import JOB_MAX_TRIES
 from app.logging_config import configure_logging
 from app.workers.evaluation_worker import evaluate_trace_job
-from app.workers.maintenance_worker import maintenance_cleanup_job, maintenance_hour, maintenance_timezone, stopping
+from app.workers.maintenance_worker import maintenance_cleanup_job, maintenance_hour, maintenance_timezone
 from app.workers.password_recovery_worker import send_password_reset_job
 from app.workers.invitation_worker import send_invitation_job
 from app.workers.replay_worker import replay_trace
@@ -34,13 +34,11 @@ async def startup(ctx: dict) -> None:
     from app.db import SessionLocal
 
     configure_logging()
-    stopping.clear()
     ctx["db_session_factory"] = SessionLocal
     logger.info("worker.startup", extra={"functions": [f.__name__ for f in WorkerSettings.functions]})
 
 
 async def shutdown(ctx: dict) -> None:
-    stopping.set()
     logger.info("worker.shutdown")
 
 

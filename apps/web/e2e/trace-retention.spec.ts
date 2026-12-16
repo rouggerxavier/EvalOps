@@ -116,6 +116,7 @@ test.describe("trace retention on the real API and cleanup", () => {
     for (let i = 0; i < 3; i += 1) await page.keyboard.press("Escape");
     await expect(card.getByText("Ativa: 30 dias", { exact: true })).toBeVisible();
     await expect(dialog).toHaveCount(0);
+    await expect(card.getByRole("status")).toContainText("Retenção de 30 dias salva");
     await card.getByRole("button", { name: "Ver impacto" }).click();
     await expect(dialog).toBeVisible();
   });

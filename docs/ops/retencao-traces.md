@@ -45,7 +45,9 @@ primeira pela CLI.
 
 O log do worker traz as contagens da tabela abaixo em
 `maintenance.cleanup.trace_retention`, só dos traces, e em `maintenance.cron_done`,
-somadas às das outras limpezas.
+somadas às das outras limpezas. Uma limpeza interrompida pela parada do worker também
+termina com `cron_done`, com as contagens parciais. `maintenance.cron_failed` indica uma
+falha que encerrou a limpeza inteira; a seguinte retoma.
 
 ```bash
 cd apps/api

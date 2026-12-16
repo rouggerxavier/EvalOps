@@ -115,7 +115,7 @@ def test_long_maintenance_cleanup_frees_the_job_and_finishes(monkeypatch) -> Non
 
     release, finished = Event(), Event()
 
-    def slow(factory):
+    def slow(factory, should_stop):
         assert release.wait(10)
         finished.set()
 
@@ -130,21 +130,25 @@ def test_long_maintenance_cleanup_frees_the_job_and_finishes(monkeypatch) -> Non
     assert finished.is_set()
 
 
-def test_worker_logs_are_configured_and_shutdown_stops_the_cleanup(monkeypatch) -> None:
+def test_worker_configures_logs_that_name_the_exception_without_its_text(monkeypatch) -> None:
     import asyncio
+    import json
+    import logging
+    import sys
 
     import app.workers.settings as settings_module
-    from app.workers.maintenance_worker import stopping
+    from app.logging_config import _JsonFormatter
 
     configured = []
     monkeypatch.setattr(settings_module, "configure_logging", lambda: configured.append(True))
+    asyncio.run(settings_module.startup({}))
+    assert configured == [True]
     try:
-        asyncio.run(settings_module.startup({}))
-        assert configured == [True] and not stopping.is_set()
-        asyncio.run(settings_module.shutdown({}))
-        assert stopping.is_set()
-    finally:
-        stopping.clear()
+        raise ValueError("customer text")
+    except ValueError:
+        record = logging.LogRecord("evalops.x", logging.ERROR, __file__, 1, "handled", None, sys.exc_info())
+    line = _JsonFormatter().format(record)
+    assert json.loads(line)["exception"] == "ValueError" and "customer text" not in line
 
 
 def test_worker_settings_registers_invitation_and_recovery():
