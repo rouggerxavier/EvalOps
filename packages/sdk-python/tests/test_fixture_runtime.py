@@ -346,15 +346,16 @@ def test_late_heartbeat_answer_renews_the_lease_only_from_its_sending(tmp_path, 
 def test_report_waits_for_the_heartbeat_in_flight_only_for_a_while(tmp_path, monkeypatch, limit_s, ended):
     monkeypatch.setattr(runtime, "HEARTBEAT_JOIN_S", limit_s)
     path = write(tmp_path, lambda f: f["tools"][0].update(delay_ms=600))
-    server, answered, seen = Server(path), threading.Event(), []
+    server, answered, reported, seen = Server(path), threading.Event(), threading.Event(), []
     answer, complete = server.heartbeat, server.complete
     def heartbeat(lease):
         if server.beats:
-            time_sleep(2)
+            reported.wait(2 if ended else 60)
             answered.set()
         return answer(lease)
     def reporting(lease, report):
         seen.append(answered.is_set())
+        reported.set()
         return complete(lease, report)
     server.heartbeat, server.complete = heartbeat, reporting
     assert run(server, path, tmp_path, heartbeat_s=0.3)["status"] == "succeeded"
@@ -380,6 +381,31 @@ def test_interrupted_runner_ends_the_harness_and_reports_before_leaving(tmp_path
         run(server, EXAMPLE, tmp_path)
     assert (server.reports[0]["status"], server.reports[0]["cost"]["amount_usd"]) == ("failed", "0.00150000")
     assert server.reports[0]["exit_reason"].startswith("operator:interrupted")
+
+
+def test_interrupt_while_the_harness_starts_sends_no_report(tmp_path, monkeypatch):
+    """Nobody holds that process yet, so its end cannot be confirmed."""
+    original, children = runtime.subprocess.Popen, []
+    def spawn(*args, **kwargs):
+        children.append(original(*args, **kwargs))
+        raise KeyboardInterrupt
+    monkeypatch.setattr(runtime.subprocess, "Popen", spawn)
+    server = Server(EXAMPLE)
+    with pytest.raises(KeyboardInterrupt):
+        run(server, EXAMPLE, tmp_path)
+    assert server.reports == []
+    children[0].communicate()
+
+
+def test_interrupt_is_not_hidden_by_an_api_that_is_down(tmp_path, monkeypatch):
+    def interrupt():
+        raise KeyboardInterrupt
+    when(monkeypatch, "tool_started", interrupt)
+    server = Server(EXAMPLE)
+    server.lease["lease_ttl_s"] = 2
+    server.complete_errors = [httpx.ConnectError("down")] * 1000
+    with pytest.raises(KeyboardInterrupt):
+        run(server, EXAMPLE, tmp_path)
 
 
 def test_host_that_slept_past_the_lease_starts_no_other_call(tmp_path, monkeypatch):

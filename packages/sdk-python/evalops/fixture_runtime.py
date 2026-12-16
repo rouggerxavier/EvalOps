@@ -27,7 +27,7 @@ IMAGE = "python:3.12-slim"
 SAFE_EFFECTS = {"read", "simulated_write"}
 MAX_LINE = 1_000_000
 MAX_DELAY_MS = 86_400_000  # the longest wall_time_s that a manifest accepts
-MAX_FIXTURE = 250_000  # JSON escapes can triple it, and the harness sends the whole conversation in one line
+MAX_FIXTURE = 250_000  # JSON escapes can triple it; a result reused by many steps can still pass MAX_LINE, which fails closed
 CLAIM_RETRY_S = 30
 HEARTBEAT_JOIN_S = 10
 PROXY_VARIABLES = ("HTTP_PROXY", "HTTPS_PROXY", "FTP_PROXY", "ALL_PROXY", "NO_PROXY")
@@ -190,7 +190,12 @@ def run_once(client, runner_id: str, fixture, evidence_dir, *, isolation: str = 
     lease = _retry(claim, _now() + CLAIM_RETRY_S)
     if lease is None:
         return None
-    return _Run(client, lease, loaded, evidence, isolation, image, heartbeat_s, sent[0], claim).execute()
+    run = _Run(client, lease, loaded, evidence, isolation, image, heartbeat_s, sent[0], claim)
+    try:
+        return run.execute()
+    finally:
+        if run.interrupted:
+            raise KeyboardInterrupt  # even when publishing failed, so a caller that tolerates HTTP errors still stops
 
 
 class _Run:
@@ -207,7 +212,7 @@ class _Run:
         self.journal = open(evidence / f"{lease['attempt_id']}.jsonl", "x", encoding="utf-8")
         self.sealed = hashlib.sha256()
         self.container = f"evalops-fixture-{lease['attempt_id']}"
-        self.child, self.interrupted = None, False
+        self.child, self.interrupted, self.orphaned = None, False, False
         self.halt, self.delivered, self.stopped = threading.Event(), threading.Event(), None
         self.cost, self.tokens, self.model_calls, self.tool_calls = Decimal(0), 0, 0, 0
         self.unconfirmed_charges = 0
@@ -232,8 +237,6 @@ class _Run:
             except httpx.HTTPStatusError as error:
                 accepted = False  # the API keeps a refused report as late evidence without changing the terminal state
                 self._write({"event": "report_refused", "http_status": error.response.status_code})
-        if self.interrupted:
-            raise KeyboardInterrupt
         return {"execution_id": self.lease["execution_id"], "attempt_id": self.lease["attempt_id"], "accepted": accepted,
                 "evidence_digest": evidence_digest, **report}
 
@@ -327,7 +330,7 @@ class _Run:
 
     def _end_child(self) -> bool:
         if self.child is None:
-            return True
+            return not self.orphaned
         self.child.kill()
         self.child.wait()
         try:
@@ -341,8 +344,12 @@ class _Run:
         self.delivered.wait()
         self._check()
         environment = {} if self.isolation == "process" else {key: value for key, value in os.environ.items() if not key.startswith("EVALOPS_")}
-        self.child = subprocess.Popen(harness_command(self.isolation, self.container, self.image), cwd=workdir, env=environment,
-                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, encoding="utf-8")
+        try:
+            self.child = subprocess.Popen(harness_command(self.isolation, self.container, self.image), cwd=workdir, env=environment,
+                                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, encoding="utf-8")
+        except KeyboardInterrupt:
+            self.orphaned = True  # the process may exist although nobody holds it
+            raise
         self._check()
         ready = self._read("ready")
         if self.isolation == "container" and ready.get("egress") is not False:

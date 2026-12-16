@@ -85,7 +85,7 @@ Confira o resultado em Avaliações > Execuções e evidências: status, reserva
 | `cancelled` | `operator:cancel_requested` | Igual a `failed` |
 | `uncertain` | `infra:lease_*`, `policy:unreported_charge` ou lease vencido | Gasto desconhecido mantém a reserva |
 
-Dois prazos valem durante todo o trabalho: `wall_time_s` e o lease. Os dois contam a partir do primeiro claim que pode ter chegado à API. O que vencer primeiro encerra o harness, mesmo que a API aceite a conexão e não responda. O relógio conta o tempo em que o computador dormiu: ao acordar depois do prazo, nenhuma outra chamada começa.
+Dois prazos valem durante todo o trabalho: `wall_time_s` e o lease. `wall_time_s` conta do primeiro claim que pode ter chegado à API. O lease conta do mesmo ponto até o primeiro heartbeat aceito e, depois, do envio do último aceito. O que vencer primeiro encerra o harness, mesmo que a API aceite a conexão e não responda. O relógio conta o tempo em que o computador dormiu: ao acordar depois do prazo, nenhuma outra chamada começa.
 
 Se uma chamada de modelo é interrompida no meio, ou se o provider falso não informa o custo, o gasto é `unknown`, nunca zero. Nesse caso, nenhuma outra chamada de modelo começa.
 
@@ -97,6 +97,10 @@ Se uma chamada de modelo é interrompida no meio, ou se o provider falso não in
 4. A reserva e o slot continuam retidos. Rodar o runner de novo não repete a chamada: o primeiro heartbeat, enviado antes do harness, impede a API de reemitir o lease.
 
 Com `max_parallel=1`, o projeto fica bloqueado até existir uma forma de conciliar. Esse caminho ainda é uma [decisão de produto pendente](../ops/runner-leases.md#pendente-de-decisão-produto). Não apague nem edite registros para destravar.
+
+### Interromper com Ctrl+C
+
+Durante o trabalho, o primeiro Ctrl+C encerra o harness e publica `failed` com `operator:interrupted` e o custo conhecido. Se a API estiver fora, o runner tenta publicar até o lease vencer. Um Ctrl+C enquanto o harness inicia ou enquanto o runner encerra e publica, ou um segundo Ctrl+C, sai sem relatório. Nesse caso, a execução fica incerta quando o lease vencer.
 
 ### Cancelar
 
@@ -114,7 +118,7 @@ O runner repete a publicação até o lease vencer. Se a API continuar fora, o d
 
 - O runner não lê o snapshot e não publica predições nem traces. O protocolo atual só aceita status, motivo, captura e custo.
 - `environment_digest`, commit e versões do manifest são declarações de quem criou o plano. O runner confere adapter, modo, repetições e hash do fixture.
-- Um fixture tem no máximo 250 kB. O runner recusa arquivo malformado antes do claim, mas respostas ou ferramentas que faltam no roteiro só aparecem durante a execução, como `data:*`.
+- Um fixture tem no máximo 250 kB. O runner recusa arquivo malformado antes do claim, mas respostas ou ferramentas que faltam no roteiro só aparecem durante a execução, como `data:*`. Uma conversa que passa de 1 MB, por repetir um resultado grande, falha com `infra:harness_protocol`.
 - Se o arquivo de evidência não puder ser criado logo depois do claim, o runner mostra o erro e não envia relatório. A execução fica incerta quando o lease vencer.
 - O ID da imagem prova qual imagem local rodou, não que ela seja confiável.
 - Se a API reemite o token porque uma cópia atrasada do claim chegou depois, o runner repete o claim uma vez. Uma segunda troca antes do primeiro heartbeat encerra a execução como incerta, sem iniciar o harness.
