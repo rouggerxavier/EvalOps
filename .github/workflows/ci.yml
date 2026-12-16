@@ -186,7 +186,7 @@ jobs:
           quickstart.spec.ts offline-regression.spec.ts offline-classification.spec.ts
           execution-imports.spec.ts execution-budget.spec.ts runner-policy.spec.ts
           investigations.spec.ts quality-gate.spec.ts account.spec.ts
-          form-errors.spec.ts
+          form-errors.spec.ts smoke.spec.ts rerun-replay.spec.ts
       - name: Print container logs on failure
         if: failure()
         run: docker compose logs --tail=100
