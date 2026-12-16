@@ -163,6 +163,7 @@ def test_two_turns_in_a_networkless_container_settle_the_exact_cost(api, tmp_pat
     code, result = ctx.finish(ctx.worker())
     assert (code, result["status"], result["accepted"]) == (0, "succeeded", True)
     assert next(row for row in ctx.events() if row["event"] == "harness_ready")["egress_route"] is False
+    assert next(row for row in ctx.events() if row["event"] == "started")["image"].startswith("sha256:")
     execution = ctx.get(f"/executions/{ctx.execution}")
     assert execution["status"] == "succeeded" and len(execution["attempts"]) == 1
     assert result["evidence_digest"] in execution["attempts"][0]["result"]["exit_reason"]
@@ -170,6 +171,27 @@ def test_two_turns_in_a_networkless_container_settle_the_exact_cost(api, tmp_pat
     assert (balance["known_spent_usd"], balance["held_usd"], balance["slots_active"]) == ("0.00537500", "0.00000000", False)
     assert sorted(kinds) == ["release", "reserve", "settle"]
     assert containers() == []
+
+
+def test_delayed_duplicate_claim_does_not_lose_the_execution(api, tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(SDK))
+    from evalops.fixture_runtime import run_once
+    from evalops.runner import RunnerClient
+    class Delayed(RunnerClient):
+        calls = 0
+        def claim(self, runner_id, *, idempotency_key):
+            lease = super().claim(runner_id, idempotency_key=idempotency_key)
+            self.calls += 1
+            if self.calls == 1:  # a copy held back by the network reaches the API last and replaces the token in use
+                super().claim(runner_id, idempotency_key=idempotency_key)
+            return lease
+    ctx = Scenario(api, tmp_path)
+    client = Delayed(runner_key=ctx.key, api_url=api["url"])
+    result = run_once(client, ctx.runner, ctx.fixture, ctx.evidence)
+    assert (result["status"], result["accepted"], client.calls) == ("succeeded", True, 2)
+    balance, kinds = ctx.ledger()
+    assert (balance["known_spent_usd"], balance["held_usd"], balance["slots_active"]) == ("0.00537500", "0.00000000", False)
+    assert sorted(kinds) == ["release", "reserve", "settle"] and ctx.count("model_started") == 4
 
 
 def test_worker_killed_after_spend_never_repeats_the_call(api, tmp_path):

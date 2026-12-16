@@ -26,6 +26,7 @@ PRICING_VERSION = "evalops-fixture@1"
 IMAGE = "python:3.12-slim"
 SAFE_EFFECTS = {"read", "simulated_write"}
 MAX_LINE = 1_000_000
+MAX_DELAY_MS = 86_400_000  # the longest wall_time_s that a manifest accepts
 CLAIM_RETRY_S = 30
 PROXY_VARIABLES = ("HTTP_PROXY", "HTTPS_PROXY", "FTP_PROXY", "ALL_PROXY", "NO_PROXY")
 REMOVAL_TIMEOUT_S = 20
@@ -47,6 +48,14 @@ def _natural(value) -> bool:
     return type(value) is int and value >= 0
 
 
+def _delay(value) -> bool:
+    return _natural(value) and value <= MAX_DELAY_MS
+
+
+def _texts(value) -> bool:
+    return isinstance(value, list) and all(isinstance(item, str) for item in value)
+
+
 def _usd(value) -> Decimal:
     if not isinstance(value, str):
         raise ValueError("fixture cost_usd must be a decimal string or null")
@@ -65,10 +74,11 @@ def load_fixture(path) -> dict:
     try:
         data = json.loads(raw)
         turns, steps, tools = data["turns"], [], {}
-        if data["schema_version"] != 1 or not turns or not all(isinstance(turn, str) for turn in turns):
+        digest(data)  # text that cannot be hashed later, such as a lone surrogate, must fail here
+        if data["schema_version"] != 1 or not _texts(turns) or not turns:
             raise ValueError("fixture needs schema_version 1 and text turns")
         for step in data["model"]:
-            if ("tool" in step) == ("text" in step) or not _natural(step["tokens"]) or not _natural(step.get("delay_ms", 0)):
+            if ("tool" in step) == ("text" in step) or not _natural(step["tokens"]) or not _delay(step.get("delay_ms", 0)):
                 raise ValueError("fixture model step is invalid")
             reply = {"text": str(step["text"])} if "text" in step else {
                 "tool": {"name": str(step["tool"]["name"]), "arguments": dict(step["tool"]["arguments"])}}
@@ -76,13 +86,13 @@ def load_fixture(path) -> dict:
                           "cost": None if step["cost_usd"] is None else _usd(step["cost_usd"])})
         for tool in data["tools"]:
             key = (tool["name"], canonical(tool["arguments"]))
-            if tool["effect"] not in SAFE_EFFECTS or key in tools or not _natural(tool.get("delay_ms", 0)):
-                raise ValueError("fixture tool must be unique and declare a read or simulated_write effect")
+            if tool["effect"] not in SAFE_EFFECTS or key in tools or not isinstance(tool["name"], str) or not _delay(tool.get("delay_ms", 0)):
+                raise ValueError("fixture tool must be unique, named, at most one day long and declare a read or simulated_write effect")
             tools[key] = {"result": tool["result"], "delay_ms": tool.get("delay_ms", 0)}
         return {"digest": "sha256:" + hashlib.sha256(raw).hexdigest(), "initial_state": data["initial_state"],
                 "turns": turns, "model": steps, "tools": tools}
-    except (KeyError, TypeError, AttributeError) as error:
-        raise ValueError(f"fixture is malformed: {error!r}") from None
+    except (KeyError, TypeError, AttributeError, UnicodeError, RecursionError) as error:
+        raise ValueError(f"fixture is malformed: {type(error).__name__}: {error}") from None
 
 
 def harness_command(isolation: str, name: str, image: str) -> list:
@@ -97,13 +107,16 @@ def harness_command(isolation: str, name: str, image: str) -> list:
             "--cpus", "1", "--pids-limit", "64", *proxies, image, "python", "-I", "-c", source]
 
 
-def container_ready(image: str) -> None:
+def container_ready(image: str) -> str:
+    """Return the image ID: a tag can move, so the ID is what runs and what the evidence records."""
     try:
-        found = subprocess.run(["docker", "image", "inspect", image], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30).returncode == 0
+        found = subprocess.run(["docker", "image", "inspect", "--format", "{{.Id}}", image], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8", timeout=30)
+        identity = found.stdout.strip() if found.returncode == 0 else ""
     except (OSError, subprocess.TimeoutExpired):
-        found = False
-    if not found:
+        identity = ""
+    if not identity:
         raise ValueError(f"container isolation needs a running Docker with the local image {image}")
+    return identity
 
 
 def container_gone(name: str) -> bool:
@@ -122,6 +135,13 @@ def container_gone(name: str) -> bool:
         return False
 
 
+def _now() -> float:
+    """time.monotonic() stops while the host sleeps on macOS and Linux, but the lease keeps running on the server."""
+    if not hasattr(time, "clock_gettime"):
+        return time.monotonic()
+    return time.clock_gettime(getattr(time, "CLOCK_BOOTTIME", time.CLOCK_MONOTONIC))
+
+
 def _transient(error: Exception) -> bool:
     if isinstance(error, httpx.HTTPStatusError):
         return error.response.status_code in (408, 429) or error.response.status_code >= 500
@@ -135,7 +155,7 @@ def _retry(call, deadline):
         try:
             return call()
         except httpx.HTTPError as error:
-            if not _transient(error) or time.monotonic() + delay >= deadline:
+            if not _transient(error) or _now() + delay >= deadline:
                 raise
         time.sleep(delay)
         delay = min(delay * 2, 5)
@@ -150,25 +170,25 @@ def run_once(client, runner_id: str, fixture, evidence_dir, *, isolation: str = 
     evidence = Path(evidence_dir)
     evidence.mkdir(parents=True, exist_ok=True)
     tempfile.TemporaryFile(dir=evidence).close()  # an unwritable folder must not consume an admitted execution
-    if isolation == "container":
-        container_ready(image)
+    image = container_ready(image) if isolation == "container" else None
     claim_key, attempts = str(uuid.uuid4()), []
 
     def claim():
-        attempts.append(time.monotonic())
+        attempts.append(_now())
         return client.claim(runner_id, idempotency_key=claim_key)
 
-    lease = _retry(claim, time.monotonic() + CLAIM_RETRY_S)
+    lease = _retry(claim, _now() + CLAIM_RETRY_S)
     if lease is None:
         return None
-    return _Run(client, lease, loaded, evidence, isolation, image, heartbeat_s, attempts).execute()
+    return _Run(client, lease, loaded, evidence, isolation, image, heartbeat_s, attempts, claim).execute()
 
 
 class _Run:
-    def __init__(self, client, lease, fixture, evidence, isolation, image, heartbeat_s, attempts):
+    def __init__(self, client, lease, fixture, evidence, isolation, image, heartbeat_s, attempts, claim):
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", lease["attempt_id"]):
             raise ValueError("unexpected attempt id")
         self.client, self.lease, self.fixture, self.isolation, self.image = client, lease, fixture, isolation, image
+        self.claim = claim
         self.limits = lease["manifest"]["limits"]
         self.interval = min(heartbeat_s or lease["heartbeat_interval_s"], lease["heartbeat_interval_s"])
         # Any attempt may have been the one granted, so the lease counts from the first; work counts from the last.
@@ -191,7 +211,10 @@ class _Run:
                       "capture_status": {"succeeded": "complete", "uncertain": "uncertain"}.get(status, "partial"),
                       "cost": {"state": "provided", "amount_usd": format(self.cost.quantize(Decimal("0.00000001")), "f"),
                                "measurement_source": "fixture_declared", "pricing_version": PRICING_VERSION} if known else {"state": "unknown"}}
-            self._write({"event": "outcome", **report})
+            try:
+                self._write({"event": "outcome", **report})
+            except OSError:
+                pass  # the API must still learn the outcome; a disk that keeps failing raises on the next write
             accepted = True
             try:
                 _retry(lambda: self.client.complete(self.lease, report), self.confirmed + self.lease["lease_ttl_s"])
@@ -203,50 +226,82 @@ class _Run:
                 "evidence_digest": evidence_digest, **report}
 
     def _supervise(self):
-        manifest, sealed = self.lease["manifest"], self.fixture["digest"]
-        self._record("started", manifest_hash=self.lease["manifest_hash"], fixture=sealed, isolation=self.isolation)
-        if (manifest["mode"] != "agent_behavioral" or manifest["repetitions"] != 1
-                or any(manifest["adapter"][key] != value for key, value in ADAPTER.items())):
-            return "failed", "policy:manifest_not_supported"
-        if list(manifest["fixture_digests"]) != [sealed] or manifest["initial_state_digest"] != sealed:
-            return "failed", "data:fixture_digest_mismatch"
-        heart = threading.Thread(target=self._beat, daemon=True)
-        heart.start()
+        threads = [threading.Thread(target=target, daemon=True) for target in (self._watch, self._beat)]
         try:
-            # shortcut: a fixture needs no scratch files; give the container a tmpfs when a harness writes to disk.
-            with tempfile.TemporaryDirectory() as workdir:
-                outcome = self._converse(workdir)
+            outcome = self._work(threads)
         except _Stop as stop:
             outcome = self.stopped or stop.args
+        except Exception as error:  # silence would keep the hold and the slot although the work has ended
+            outcome = self.stopped or ("failed", f"infra:supervisor_error error={type(error).__name__}")
         finally:
             self.halt.set()
-            heart.join()
             isolated = self._end_child()
+            for thread in threads:
+                if thread.ident:
+                    thread.join()
         if not isolated:
             # A terminal report is the isolation ack that frees the slot, so stay silent and let the lease lapse.
             raise RuntimeError("harness isolation could not be confirmed as ended; no report was sent")
         return outcome
 
+    def _work(self, threads):
+        manifest, sealed = self.lease["manifest"], self.fixture["digest"]
+        self._record("started", manifest_hash=self.lease["manifest_hash"], fixture=sealed, isolation=self.isolation, image=self.image)
+        if (manifest["mode"] != "agent_behavioral" or manifest["repetitions"] != 1
+                or any(manifest["adapter"][key] != value for key, value in ADAPTER.items())):
+            return "failed", "policy:manifest_not_supported"
+        if list(manifest["fixture_digests"]) != [sealed] or manifest["initial_state_digest"] != sealed:
+            return "failed", "data:fixture_digest_mismatch"
+        for thread in threads:
+            thread.start()
+        # shortcut: a fixture needs no scratch files; give the container a tmpfs when a harness writes to disk.
+        with tempfile.TemporaryDirectory() as workdir:
+            return self._converse(workdir)
+
+    def _limit(self):
+        """Whichever clock runs out first, and the outcome it means."""
+        return min((self.deadline, ("timed_out", "policy:wall_time_s")),
+                   (self.confirmed + self.lease["lease_ttl_s"], ("uncertain", "infra:lease_lapsed")))
+
+    def _watch(self):
+        """Never talks to the API, so an unanswered heartbeat cannot let work outlive its limits."""
+        ends, outcome = self._limit()
+        while not self.halt.wait(max(ends - _now(), 0)):
+            ends, outcome = self._limit()
+            if _now() >= ends:
+                return self._stop(*outcome)
+
     def _beat(self):
         wait = 0.0
-        while not self.halt.wait(max(wait, 0)):
-            now = time.monotonic()
-            if now >= self.deadline:
-                return self._stop("timed_out", "policy:wall_time_s")
-            if now >= self.confirmed + self.lease["lease_ttl_s"]:
-                return self._stop("uncertain", "infra:lease_lapsed")
+        while not self.halt.wait(wait):
+            wait, sent = self.interval, _now()
             try:
                 cancelled = self.client.heartbeat(self.lease)["cancel_requested"]
             except Exception as error:  # a silently dead heartbeat would let work outlive its lease
-                if not _transient(error):
+                if _transient(error):
+                    continue
+                if not self._reissued():
                     return self._stop("uncertain", "infra:lease_refused")
+                wait = 0.0
             else:
-                self.confirmed = now
+                self.confirmed = sent
                 if cancelled:
                     return self._stop("cancelled", "operator:cancel_requested")
                 self.delivered.set()
-            now = time.monotonic()
-            wait = min(self.interval, self.deadline - now, self.confirmed + self.lease["lease_ttl_s"] - now)
+
+    def _reissued(self) -> bool:
+        """Until the first heartbeat the API answers the same claim with a new token, so a delayed duplicate may have replaced ours."""
+        claim, self.claim = self.claim, None
+        if claim is None or self.delivered.is_set():
+            return False
+        try:
+            lease = claim()
+        except Exception:
+            return False
+        if lease is None or lease["attempt_id"] != self.lease["attempt_id"]:
+            return False
+        self.lease = lease
+        return True
 
     def _stop(self, status, reason):
         self.stopped = (status, reason)
@@ -282,7 +337,10 @@ class _Run:
         while True:
             request = self._read("model", "tool", "done")
             if request["type"] == "done":
-                self._record("done", outputs=digest(request.get("outputs")))
+                outputs = request.get("outputs")
+                if not _texts(outputs) or len(outputs) != len(self.fixture["turns"]):
+                    raise _Stop("failed", "infra:harness_protocol")
+                self._record("done", outputs=digest(outputs))
                 return "succeeded", f"fixture_completed turns={len(self.fixture['turns'])} model_calls={self.model_calls} tool_calls={self.tool_calls}"
             self._send(self._model(request) if request["type"] == "model" else self._tool(request))
 
@@ -321,21 +379,23 @@ class _Run:
         return tool["result"]
 
     def _check(self):
-        if self.halt.is_set():
-            raise _Stop(*self.stopped)
+        ends, outcome = self._limit()  # read here too, because the watcher may wake late
+        if self.halt.is_set() or _now() >= ends:
+            raise _Stop(*(self.stopped or outcome))
 
     def _pause(self, delay_ms):
         self.halt.wait(delay_ms / 1000)
         self._check()
 
     def _read(self, *expected):
-        line = self.child.stdout.readline(MAX_LINE)
-        self._check()
-        if not line:
-            raise _Stop("failed", "infra:harness_exited")
         try:
+            line = self.child.stdout.readline(MAX_LINE)
+            self._check()
+            if not line:
+                raise _Stop("failed", "infra:harness_exited")
             request = json.loads(line)
-        except ValueError:
+            digest(request)  # text that cannot be hashed is refused before it can start a call
+        except (ValueError, RecursionError):
             request = None
         if not isinstance(request, dict) or request.get("type") not in expected:
             raise _Stop("failed", "infra:harness_protocol")

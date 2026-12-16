@@ -16,17 +16,24 @@ export function executionStatus(execution: ImportedExecution, now = Date.now()) 
 
 export const unreportedCosts = { unknown: "Desconhecido", not_measured: "Não medido" };
 
-export function ledgerSpend(budget: BudgetSummary) {
-  return budget.known_spent_usd ?? (budget.state === "unknown" ? unreportedCosts.unknown : "Ainda não conhecido");
+/** A fixture's price is part of the test data: nothing was charged. Any other amount is the producer's word. */
+function reported(amount: string | null, source?: string | null) {
+  return `${amount} (${source === "fixture_declared" ? "simulado" : "declarado"})`;
+}
+
+/** Without a runner report there is nothing declared: the API itself settles work that never started as zero. */
+export function ledgerSpend(budget: BudgetSummary, source?: string | null) {
+  if (budget.known_spent_usd) return source && source !== "server_cancelled_before_lease" ? reported(budget.known_spent_usd, source) : budget.known_spent_usd;
+  return budget.state === "unknown" ? unreportedCosts.unknown : "Ainda não conhecido";
 }
 
 /** Reserved runs read the ledger; imported captures only repeat what the producer declared. */
 export function spend(execution: ImportedExecution) {
   const budget = execution.control?.budget;
-  if (budget) return ledgerSpend(budget);
   const cost = execution.attempts.at(-1)?.result.cost;
+  if (budget) return ledgerSpend(budget, cost?.measurement_source);
   if (!cost) return "Sem dados";
-  return cost.state === "provided" ? `${cost.amount_usd} (declarado)` : unreportedCosts[cost.state];
+  return cost.state === "provided" ? reported(cost.amount_usd, cost.measurement_source) : unreportedCosts[cost.state];
 }
 
 /** Why the outcome is open and what stays blocked; null when there is nothing uncertain to explain. */

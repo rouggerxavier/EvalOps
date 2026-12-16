@@ -8,7 +8,8 @@
   and fake tools in a container without network. See the
   [fixture runner runbook](docs/runbooks/fixture-runner.md).
 - The executions screens show the budget hold, known or unknown spend, runner
-  lease, attempt, and why an outcome is uncertain.
+  lease, attempt, and why an outcome is uncertain. Spend declared by a fixture
+  is labelled `(simulado)`.
 
 ### Changed
 

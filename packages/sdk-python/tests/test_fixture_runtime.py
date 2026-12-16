@@ -149,9 +149,21 @@ def test_unsealed_manifest_fails_with_known_zero_and_never_starts_the_harness(tm
     lambda f: f["model"][0].update(cost_usd="NaN"), lambda f: f["model"][0].update(cost_usd="1E+40"), lambda f: f["model"][0].update(cost_usd="-1"), lambda f: f["model"][0].update(tokens=-1),
     lambda f: f["model"][0].update(text="both"), lambda f: f["model"][0].pop("cost_usd"), lambda f: f["tools"].append(f["tools"][0]),
     lambda f: f.update(turns=[]), lambda f: f.update(schema_version=2), lambda f: f["tools"][0].update(delay_ms="1"),
+    lambda f: f.update(turns="two"), lambda f: f["tools"][0].update(name=1), lambda f: f["tools"][0].update(delay_ms=86_400_001), lambda f: f["model"][0].update(delay_ms=10 ** 400),
+    lambda f: f["turns"].append("\ud800"), lambda f: f.update(initial_state="\ud800"), lambda f: f["tools"][1].update(result={"\ud800": 1}), lambda f: f["model"][-1].update(text="\ud800"),
 ])
 def test_invalid_fixture_is_refused_before_claiming(tmp_path, change):
     path = write(tmp_path, change)
+    server = Server(path)
+    with pytest.raises(ValueError):
+        run(server, path, tmp_path)
+    assert server.claim_keys == []
+
+
+@pytest.mark.parametrize("content", [b"\xff", b"[" * 200_000, b"{}", b"[]"])
+def test_unreadable_fixture_is_refused_before_claiming(tmp_path, content):
+    path = tmp_path / "fixture.json"
+    path.write_bytes(content)
     server = Server(path)
     with pytest.raises(ValueError):
         run(server, path, tmp_path)
@@ -257,6 +269,176 @@ def test_wall_time_kills_the_run_and_keeps_known_cost(tmp_path):
     assert server.reports[0]["cost"]["amount_usd"] == "0.00150000"
 
 
+def test_wall_time_during_a_model_call_reports_unknown_cost(tmp_path):
+    path = write(tmp_path, lambda f: f["model"][0].update(delay_ms=60_000))
+    server = Server(path, wall_time_s=3)
+    assert run(server, path, tmp_path)["status"] == "timed_out"
+    assert server.reports[0]["cost"] == {"state": "unknown"}
+
+
+@pytest.mark.parametrize("wall_time_s,lease_ttl_s,status,reason", [
+    (1, 60, "timed_out", "policy:wall_time_s"), (30, 1, "uncertain", "infra:lease_lapsed"),
+])
+def test_unanswered_heartbeat_does_not_extend_the_limits(tmp_path, wall_time_s, lease_ttl_s, status, reason):
+    path = write(tmp_path, lambda f: [step.update(delay_ms=400) for step in f["model"]])
+    server = Server(path, wall_time_s=wall_time_s)
+    server.lease["lease_ttl_s"] = lease_ttl_s
+    answer = server.heartbeat
+    def heartbeat(lease):
+        if server.beats:
+            time_sleep(3)  # the API accepted the connection and never answered
+            raise httpx.ReadTimeout("no answer")
+        return answer(lease)
+    server.heartbeat = heartbeat
+    assert run(server, path, tmp_path, heartbeat_s=0.1)["status"] == status
+    assert server.reports[0]["exit_reason"].startswith(reason)
+    assert [row["event"] for row in events(tmp_path)].count("model_started") <= 3
+
+
+def test_host_that_slept_past_the_lease_starts_no_other_call(tmp_path, monkeypatch):
+    now, record, slept = runtime._now, runtime._Run._record, []
+    monkeypatch.setattr(runtime, "_now", lambda: now() + sum(slept))
+    def sleeping(self, event, **fields):
+        record(self, event, **fields)
+        if event == "tool_finished":
+            slept.append(3600)
+    monkeypatch.setattr(runtime._Run, "_record", sleeping)
+    server = Server(EXAMPLE, wall_time_s=120)
+    assert run(server, EXAMPLE, tmp_path)["status"] == "uncertain"
+    assert server.reports[0]["exit_reason"].startswith("infra:lease_lapsed")
+    assert [row["event"] for row in events(tmp_path)].count("model_started") == 1
+
+
+@pytest.mark.skipif(not hasattr(time, "clock_gettime"), reason="needs POSIX clocks")
+def test_lease_clock_counts_the_time_the_host_slept():
+    with_sleep = time.CLOCK_MONOTONIC if sys.platform == "darwin" else time.CLOCK_BOOTTIME
+    assert abs(runtime._now() - time.clock_gettime(with_sleep)) < 5
+
+
+@pytest.mark.parametrize("event,cost", [
+    ("started", {"state": "provided", "amount_usd": "0.00000000", "measurement_source": "fixture_declared", "pricing_version": "evalops-fixture@1"}),
+    ("tool_started", {"state": "provided", "amount_usd": "0.00150000", "measurement_source": "fixture_declared", "pricing_version": "evalops-fixture@1"}),
+    ("model_started", {"state": "unknown"}),
+])
+def test_supervisor_error_is_reported_after_the_harness_ends(tmp_path, monkeypatch, event, cost):
+    """A full disk, for example, must not leave the hold and the slot waiting for the lease to lapse."""
+    original, children = runtime.subprocess.Popen, []
+    def spawn(*args, **kwargs):
+        children.append(original(*args, **kwargs))
+        return children[0]
+    monkeypatch.setattr(runtime.subprocess, "Popen", spawn)
+    fsync, write_line = runtime.os.fsync, runtime._Run._write
+    def writing(self, value):
+        if value["event"] == event:
+            monkeypatch.setattr(runtime.os, "fsync", lambda descriptor: (_ for _ in ()).throw(OSError(28, "No space left on device")))
+        return write_line(self, value)
+    monkeypatch.setattr(runtime._Run, "_write", writing)
+    server = Server(EXAMPLE)
+    complete = server.complete
+    def acknowledged(lease, report):
+        assert all(child.poll() is not None for child in children)
+        monkeypatch.setattr(runtime.os, "fsync", fsync)
+        return complete(lease, report)
+    server.complete = acknowledged
+    assert run(server, EXAMPLE, tmp_path)["status"] == "failed"
+    assert server.reports[0]["exit_reason"].startswith("infra:supervisor_error error=OSError")
+    assert server.reports[0]["cost"] == cost
+
+
+def test_disk_that_stays_full_still_reports_and_then_tells_the_operator(tmp_path, monkeypatch):
+    monkeypatch.setattr(runtime.os, "fsync", lambda descriptor: (_ for _ in ()).throw(OSError(28, "No space left on device")))
+    server = Server(EXAMPLE)
+    with pytest.raises(OSError, match="No space left"):
+        run(server, EXAMPLE, tmp_path)
+    assert server.reports[0]["status"] == "failed"
+
+
+def test_existing_evidence_is_kept_and_never_executed_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(runtime.subprocess, "Popen", lambda *a, **k: pytest.fail("harness started"))
+    (tmp_path / "evidence").mkdir()
+    (tmp_path / "evidence" / "attempt_1.jsonl").write_text("previous\n", encoding="utf-8")
+    server = Server(EXAMPLE)
+    with pytest.raises(FileExistsError):
+        run(server, EXAMPLE, tmp_path)
+    assert (tmp_path / "evidence" / "attempt_1.jsonl").read_text(encoding="utf-8") == "previous\n"
+    assert (server.beats, server.reports) == (0, [])
+
+
+def harness(monkeypatch, source):
+    monkeypatch.setattr(runtime, "harness_command", lambda isolation, name, image: [sys.executable, "-I", "-c", "import sys\n" + source])
+
+
+@pytest.mark.parametrize("line", [
+    "b'\\xff\\n'", "b'[' * 200_000 + b'\\n'", "b'{\"type\": \"model\", \"messages\": \"\\\\ud800\"}\\n'",
+    "b'{\"type\": \"done\"}\\n'", "b'{\"type\": \"done\", \"outputs\": [\"only one\"]}\\n'", "b'{\"type\": \"done\", \"outputs\": [\"one\", null]}\\n'",
+])
+def test_harness_that_breaks_the_protocol_fails_with_known_cost(tmp_path, monkeypatch, line):
+    harness(monkeypatch, f"""print('{{"type": "ready", "egress": false}}', flush=True)
+sys.stdin.readline()
+sys.stdout.buffer.write({line}); sys.stdout.flush()
+sys.stdin.readline()""")
+    server = Server(EXAMPLE)
+    assert run(server, EXAMPLE, tmp_path)["status"] == "failed"
+    assert server.reports[0]["exit_reason"].startswith("infra:harness_protocol")
+    assert server.reports[0]["cost"]["amount_usd"] == "0.00000000"
+
+
+def test_token_replaced_by_a_delayed_duplicate_claim_is_issued_again(tmp_path):
+    """Until the first heartbeat the API answers the same claim with a new token, so a late duplicate invalidates the one in use."""
+    server, tokens = Server(EXAMPLE), ["first"]
+    lease = server.lease
+    def claim(runner_id, *, idempotency_key):
+        server.claim_keys.append(idempotency_key)
+        answered = {**lease, "lease_token": tokens[-1]}
+        if len(server.claim_keys) == 1:
+            tokens.append("duplicate")
+        return answered
+    def heartbeat(held):
+        if held["lease_token"] != tokens[-1]:
+            raise http_error(401)
+        return {"cancel_requested": False}
+    server.claim, server.heartbeat = claim, heartbeat
+    assert run(server, EXAMPLE, tmp_path)["status"] == "succeeded"
+    assert len(server.claim_keys) == 2 and len(set(server.claim_keys)) == 1
+
+
+def test_claim_answered_with_another_attempt_is_not_adopted(tmp_path, monkeypatch):
+    monkeypatch.setattr(runtime.subprocess, "Popen", lambda *a, **k: pytest.fail("harness started"))
+    server = Server(EXAMPLE)
+    leases = [server.lease, {**server.lease, "attempt_id": "attempt_2"}]
+    server.claim = lambda runner_id, *, idempotency_key: leases.pop(0)
+    server.heartbeat_errors = [http_error(401)]
+    assert run(server, EXAMPLE, tmp_path)["status"] == "uncertain"
+
+
+@pytest.mark.parametrize("second", [http_error(409), http_error(401), httpx.ConnectError("down"), None])
+def test_refused_token_that_is_not_issued_again_stops_before_the_harness(tmp_path, monkeypatch, second):
+    monkeypatch.setattr(runtime.subprocess, "Popen", lambda *a, **k: pytest.fail("harness started"))
+    server = Server(EXAMPLE)
+    server.heartbeat_errors, server.complete_errors = [http_error(401)] * 5, [http_error(401)]
+    claim = server.claim
+    def refused(runner_id, *, idempotency_key):
+        if server.claim_keys and second is not None:
+            server.claim_errors = [second]
+        return claim(runner_id, idempotency_key=idempotency_key)
+    server.claim = refused
+    assert run(server, EXAMPLE, tmp_path)["status"] == "uncertain"
+    assert len(server.claim_keys) == 2 and server.beats == 1
+
+
+def test_heartbeat_refused_during_work_stops_it_without_claiming_again(tmp_path):
+    path = write(tmp_path, lambda f: f["tools"][0].update(delay_ms=60_000))
+    server = Server(path)
+    answer = server.heartbeat
+    def heartbeat(lease):
+        if server.beats:
+            raise http_error(409)
+        return answer(lease)
+    server.heartbeat, server.complete_errors = heartbeat, [http_error(409)]
+    assert run(server, path, tmp_path, heartbeat_s=0.5)["status"] == "uncertain"
+    assert len(server.claim_keys) == 1
+
+
 def test_refused_heartbeat_stops_work_and_leaves_late_evidence(tmp_path):
     server = Server(EXAMPLE)
     server.heartbeat_errors, server.complete_errors = [http_error(409)], [http_error(409)]
@@ -321,15 +503,48 @@ def test_container_with_a_network_route_is_refused_before_any_call(tmp_path, mon
     assert server.reports[0]["exit_reason"].startswith("policy:egress_not_denied")
 
 
-def test_container_command_denies_network_credentials_and_host_files():
-    command = runtime.harness_command("container", "evalops-fixture-attempt_1", "python:3.12-slim")
-    joined = " ".join(command[:-1])
-    for flag in ("--network none", "--read-only", "--cap-drop ALL", "--security-opt no-new-privileges", "--memory 256m", "--cpus 1", "--pids-limit 64", "--pull never"):
-        assert flag in joined
-    assert "-v" not in command and "-e" not in command and "--volume" not in joined
-    passed = [command[index + 1] for index, part in enumerate(command) if part == "--env"]
+def test_container_command_is_exactly_the_documented_isolation():
+    """Compared whole: an extra mount, variable or port, or a missing user, must fail here."""
+    command = runtime.harness_command("container", "evalops-fixture-attempt_1", "sha256:abc")
     # The Docker CLI copies proxy URLs, with their passwords, from its own config unless they are set here.
-    assert {"HTTP_PROXY=", "https_proxy=", "ALL_PROXY="} <= set(passed) and all(value.endswith("=") for value in passed)
+    proxies = [part for name in ("HTTP_PROXY", "HTTPS_PROXY", "FTP_PROXY", "ALL_PROXY", "NO_PROXY") for part in ("--env", f"{name}=", "--env", f"{name.lower()}=")]
+    assert command[:-1] == [
+        "docker", "run", "--rm", "--interactive", "--pull", "never", "--name", "evalops-fixture-attempt_1", "--network", "none", "--read-only",
+        "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--user", "65534:65534", "--memory", "256m", "--cpus", "1", "--pids-limit", "64",
+        *proxies, "sha256:abc", "python", "-I", "-c"]
+    assert command[-1] == Path(runtime.__file__).with_name("_fixture_harness.py").read_text(encoding="utf-8")
+
+
+def test_container_runs_and_records_the_inspected_image_without_evalops_variables(tmp_path, monkeypatch):
+    identity, seen = "sha256:" + "a" * 64, {}
+    def docker(command, **kwargs):
+        assert command[:3] == ["docker", "image", "inspect"] and command[-1] == "custom:latest"
+        return subprocess.CompletedProcess(command, 0, stdout=identity + "\n")
+    source = runtime.harness_command("process", "", "")[-1].replace("egress=has_route()", "egress=False")
+    def command(isolation, name, image):
+        seen["image"] = image
+        return [sys.executable, "-I", "-c", source]
+    original = runtime.subprocess.Popen
+    def spy(*args, **kwargs):
+        seen["env"] = kwargs["env"]
+        return original(*args, **kwargs)
+    monkeypatch.setenv("EVALOPS_RUNNER_KEY", "runner-secret")
+    monkeypatch.setenv("EVALOPS_API_KEY", "service-secret")
+    monkeypatch.setattr(runtime, "container_gone", lambda name: True)
+    monkeypatch.setattr(runtime, "harness_command", command)
+    monkeypatch.setattr(runtime.subprocess, "Popen", spy)
+    monkeypatch.setattr(runtime.subprocess, "run", docker)
+    assert run(Server(EXAMPLE), EXAMPLE, tmp_path, isolation="container", image="custom:latest")["status"] == "succeeded"
+    assert events(tmp_path)[0]["image"] == seen["image"] == identity
+    assert "PATH" in seen["env"] and not [name for name in seen["env"] if name.startswith("EVALOPS_")]
+
+
+def test_missing_image_is_refused_before_claiming(tmp_path, monkeypatch):
+    monkeypatch.setattr(runtime.subprocess, "run", lambda command, **kwargs: subprocess.CompletedProcess(command, 1, stdout=""))
+    server = Server(EXAMPLE)
+    with pytest.raises(ValueError, match="local image"):
+        run(server, EXAMPLE, tmp_path, isolation="container")
+    assert server.claim_keys == []
 
 
 def test_harness_child_receives_no_credentials(tmp_path, monkeypatch):

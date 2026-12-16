@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadTs } from "./helpers/load-ts.mjs";
 
-const { executionStatus, spend, uncertaintyNotes } = loadTs("lib/execution-status.ts");
+const { executionStatus, ledgerSpend, spend, uncertaintyNotes } = loadTs("lib/execution-status.ts");
 const now = Date.parse("2026-12-15T12:00:00Z");
 const held = { state: "reserved", slots_active: true, reserved_limit_usd: "0.01000000", known_spent_usd: null, held_usd: "0.01000000" };
-const execution = (status, budget = held, lease = null) => ({ status, control: { plan_id: "p", cancel_requested_at: null, budget, lease } });
+const execution = (status, budget = held, lease = null) => ({ status, attempts: [], control: { plan_id: "p", cancel_requested_at: null, budget, lease } });
 const lease = (expires_at, state = "active") => ({ state, expires_at });
 
 test("a lapsed lease is never shown as running", () => {
@@ -38,6 +38,17 @@ test("spend never turns an unreported cost into a declared one", () => {
   assert.equal(spend(imported({ state: "not_measured", amount_usd: null })), "Não medido");
   assert.equal(spend(execution("queued")), "Ainda não conhecido");
   assert.equal(spend(execution("uncertain", { ...held, state: "unknown" })), "Desconhecido");
+});
+
+test("fixture spend is labelled as simulated and never looks like a charge", () => {
+  const settled = { ...held, state: "settled", slots_active: false, known_spent_usd: "0.00537500", held_usd: "0.00000000" };
+  const reported = (measurement_source) => ({ ...execution("succeeded", settled), attempts: [{ result: { cost: { state: "provided", amount_usd: "0.00537500", measurement_source } } }] });
+  assert.equal(spend(reported("fixture_declared")), "0.00537500 (simulado)");
+  assert.equal(spend(reported("provider_usage")), "0.00537500 (declarado)");
+  assert.equal(ledgerSpend(settled, "fixture_declared"), "0.00537500 (simulado)");
+  assert.equal(ledgerSpend({ ...settled, known_spent_usd: "0.00000000" }, "server_cancelled_before_lease"), "0.00000000");
+  assert.equal(spend(execution("cancelled", { ...settled, known_spent_usd: "0.00000000" })), "0.00000000");
+  assert.equal(spend({ status: "succeeded", attempts: [{ result: { cost: { state: "provided", amount_usd: "0.10", measurement_source: "fixture_declared" } } }] }), "0.10 (simulado)");
 });
 
 test("imported captures have no reservation to explain and success is not painted as quality approval", () => {

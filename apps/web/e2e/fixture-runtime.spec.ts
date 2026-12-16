@@ -86,7 +86,7 @@ for (const width of [1280, 375]) {
     await page.reload();
     await expect(heading("Concluída")).toBeVisible();
     await expect(page.getByText("fixture_completed turns=2 model_calls=4 tool_calls=2 isolation=container", { exact: false })).toBeVisible();
-    await expect(page.locator("dd", { hasText: /^0\.00537500$/ })).toBeVisible();
+    await expect(page.locator("dd", { hasText: /^0\.00537500 \(simulado\)$/ })).toBeVisible();
     await expect(page.getByRole("note")).toHaveCount(0);
 
     // Cancellation requested on screen while the tool runs.
@@ -99,7 +99,7 @@ for (const width of [1280, 375]) {
     expect((await cancelled.done).code).toBe(1);
     await page.reload();
     await expect(heading("Cancelada")).toBeVisible();
-    await expect(page.locator("dd", { hasText: /^0\.00150000$/ })).toBeVisible();
+    await expect(page.locator("dd", { hasText: /^0\.00150000 \(simulado\)$/ })).toBeVisible();
     expect(events("cancelled", "tool_finished")).toBe(0);
 
     // The worker dies after the spend: no second call, hold and slot retained.

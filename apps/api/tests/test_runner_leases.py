@@ -132,6 +132,10 @@ def test_dispatch_is_announced_only_while_policy_and_budget_allow_it():
     response = h.client.put(f"/v1/projects/{project}/organization-execution-budget", headers={**headers, "If-Match": "0"},
                             json={"enabled": True, "monthly_budget_usd": "1", "max_parallel": 1})
     assert response.status_code == 200 and announced() == (True,) * 3
+    for version, enabled in (("1", False), ("2", True)):  # a saved budget that is switched off announces nothing
+        response = h.client.put(f"/v1/projects/{project}/organization-execution-budget", headers={**headers, "If-Match": version},
+                                json={"enabled": enabled, "monthly_budget_usd": "1", "max_parallel": 1})
+        assert response.status_code == 200 and announced() == (enabled,) * 3
     response = h.client.put(f"/v1/projects/{project}/execution-policy", headers={**headers, "If-Match": "1", "Idempotency-Key": "off"}, json={"enabled": False})
     assert response.status_code == 200 and announced() == (False,) * 3
 

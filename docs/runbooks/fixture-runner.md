@@ -2,7 +2,11 @@
 
 Runbook da fatia 4 do F4. O comando `evalops runner-fixture` obtém um lease, executa um harness local de dois turnos com modelo e ferramentas falsos e publica o desfecho. Ele usa o [protocolo de leases](../ops/runner-leases.md) sem alterá-lo.
 
-Nenhum provider é chamado e nenhum valor é cobrado. Os custos vêm do arquivo de fixture e servem para exercitar reserva, settlement e incerteza. Este runner não prova o comportamento de um agente real, e o EvalOps não oferece sandbox gerenciado.
+Nenhum provider é chamado e nenhum valor é cobrado. Os custos vêm do arquivo de fixture e servem para exercitar reserva, settlement e incerteza. A web mostra esse gasto como `(simulado)`.
+
+**O gasto simulado consome o teto mensal de verdade.** Ele é liquidado no mesmo ledger das outras execuções e soma no limite do projeto e da organização. Use uma organização separada, ou valores pequenos no fixture, para não bloquear execuções reais no mesmo mês.
+
+Este runner não prova o comportamento de um agente real, e o EvalOps não oferece sandbox gerenciado.
 
 ## Como funciona
 
@@ -14,6 +18,8 @@ Nenhum provider é chamado e nenhum valor é cobrado. Os custos vêm do arquivo 
 Toda chamada de modelo ou ferramenta é um pedido do harness ao supervisor. O supervisor confere o limite antes de cada efeito, responde com o fixture e grava um diário local.
 
 O harness roda com `docker run --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 65534:65534 --memory 256m --cpus 1 --pids-limit 64`, sem montar arquivos e com as variáveis de proxy vazias, para o Docker não copiar as do host. Antes da primeira chamada, ele verifica se existe rota de rede. Se existir, a execução falha com `policy:egress_not_denied`.
+
+`--image` aceita qualquer imagem local com Python. O runner resolve a tag uma vez, executa pelo ID e grava esse ID na evidência.
 
 `--isolation process` roda o harness sem container. Use essa opção só para desenvolver: ela **não** nega a rede, e o relatório registra `isolation=process`.
 
@@ -74,10 +80,12 @@ Confira o resultado em Avaliações > Execuções e evidências: status, reserva
 | Status | Motivo | Dinheiro |
 | --- | --- | --- |
 | `succeeded` | `fixture_completed` | Custo declarado é liquidado e a sobra da reserva é liberada |
-| `failed` | `policy:*`: limite, rede ou manifest não suportado. `data:*`: fixture ausente ou hash divergente. `infra:*`: harness encerrou ou quebrou o protocolo | Custo conhecido é liquidado |
+| `failed` | `policy:*`: limite, rede ou manifest não suportado. `data:*`: fixture ausente ou hash divergente. `infra:*`: harness encerrou, quebrou o protocolo ou não entregou uma saída por turno; `infra:supervisor_error`: erro inesperado do próprio runner, como disco cheio | Custo conhecido é liquidado |
 | `timed_out` | `policy:wall_time_s` | Igual a `failed` |
 | `cancelled` | `operator:cancel_requested` | Igual a `failed` |
 | `uncertain` | `infra:lease_*`, `policy:unreported_charge` ou lease vencido | Gasto desconhecido mantém a reserva |
+
+Dois prazos valem durante todo o trabalho: `wall_time_s` e o lease. O que vencer primeiro encerra o harness, mesmo que a API aceite a conexão e não responda. O relógio conta o tempo em que o computador dormiu: ao acordar depois do prazo, nenhuma outra chamada começa.
 
 Se uma chamada de modelo é interrompida no meio, ou se o provider falso não informa o custo, o gasto é `unknown`, nunca zero. Nesse caso, nenhuma outra chamada de modelo começa.
 
@@ -96,7 +104,7 @@ Use o botão na tela ou `evalops execution-cancel EXECUTION_ID`. O runner perceb
 
 ## Evidência local
 
-`--evidence-dir` recebe um arquivo `ATTEMPT_ID.jsonl` por tentativa, com hashes, nomes de ferramentas, tokens e custos. Ele não contém a chave, o token do lease nem o texto das mensagens. O mesmo manifest e o mesmo fixture produzem o mesmo `evidence=sha256:...`, que também fica no motivo de saída guardado pela API.
+`--evidence-dir` recebe um arquivo `ATTEMPT_ID.jsonl` por tentativa, com hashes, nomes de ferramentas, tokens e custos. Ele não contém a chave, o token do lease nem o texto das mensagens. O primeiro evento, `started`, registra os hashes do manifest e do fixture, o isolamento e o ID da imagem (`null` com `--isolation process`). O mesmo manifest, o mesmo fixture e a mesma imagem produzem o mesmo `evidence=sha256:...`, que também fica no motivo de saída guardado pela API.
 
 Preserve esses arquivos. Um `ATTEMPT_ID.jsonl` existente impede que a mesma tentativa rode outra vez.
 
@@ -106,6 +114,9 @@ O runner repete a publicação até o lease vencer. Se a API continuar fora, o d
 
 - O runner não lê o snapshot e não publica predições nem traces. O protocolo atual só aceita status, motivo, captura e custo.
 - `environment_digest`, commit e versões do manifest são declarações de quem criou o plano. O runner confere adapter, modo, repetições e hash do fixture.
+- O ID da imagem prova qual imagem local rodou, não que ela seja confiável.
+- Se a API reemite o token porque uma cópia atrasada do claim chegou depois, o runner repete o claim uma vez. Uma segunda troca antes do primeiro heartbeat encerra a execução como incerta, sem iniciar o harness.
+- Uma chamada em andamento quando o computador dorme só é interrompida quando ele acorda. No Windows, o relógio usado é o `time.monotonic()` do Python, e o runner não foi testado nesse sistema.
 - A contenção é a do Docker do host. Ela não foi avaliada contra código hostil.
 - Um piloto com aplicação e provider reais continua separado e depende de autorização.
 
@@ -121,7 +132,7 @@ EVALOPS_FIXTURE_TEST_REDIS_URL=redis://127.0.0.1:18686/0 \
 docker stop evalops-f4-fixture-pg evalops-f4-fixture-redis
 ```
 
-As provas cobrem custo exato, `SIGKILL` após o gasto, cancelamento durante uma ferramenta e rede negada, com um controle positivo na rede padrão do Docker. O CI roda as mesmas provas no job `migrate-postgres`. A E2E `apps/web/e2e/fixture-runtime.spec.ts` repete os três primeiros cenários na tela, em 375 e 1280 px, e espera o lease real de 60 s.
+As provas cobrem custo exato, claim duplicado que chega atrasado, `SIGKILL` após o gasto, cancelamento durante uma ferramenta e rede negada, com um controle positivo na rede padrão do Docker. O CI roda as mesmas provas no job `migrate-postgres`. A E2E `apps/web/e2e/fixture-runtime.spec.ts` repete custo, `SIGKILL` e cancelamento na tela, em 375 e 1280 px, e espera o lease real de 60 s.
 
 ## Desligar
 
