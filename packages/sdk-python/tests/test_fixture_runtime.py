@@ -74,6 +74,16 @@ def events(tmp_path):
     return [json.loads(line) for line in (tmp_path / "evidence" / "attempt_1.jsonl").read_text(encoding="utf-8").splitlines()]
 
 
+def when(monkeypatch, expected, action):
+    """Act right after the runner records an event, so a slow machine cannot act too early."""
+    record = runtime._Run._record
+    def recording(self, event, **fields):
+        record(self, event, **fields)
+        if event == expected:
+            action()
+    monkeypatch.setattr(runtime._Run, "_record", recording)
+
+
 def test_two_turns_with_fake_tools_report_exact_cost_and_reproducible_evidence(tmp_path):
     results = []
     for name in ("first", "second"):
@@ -170,7 +180,7 @@ def test_unreadable_fixture_is_refused_before_claiming(tmp_path, content):
     assert server.claim_keys == []
 
 
-def test_cancel_during_a_tool_kills_the_harness_before_the_ack(tmp_path):
+def test_cancel_during_a_tool_kills_the_harness_before_the_ack(tmp_path, monkeypatch):
     path = write(tmp_path, lambda f: f["tools"][0].update(delay_ms=60_000))
     server = Server(path)
     children = []
@@ -186,7 +196,7 @@ def test_cancel_during_a_tool_kills_the_harness_before_the_ack(tmp_path):
     server.complete = acknowledged
     runtime.subprocess.Popen, started = Popen, time.monotonic()
     try:
-        threading.Timer(0.5, server.cancel.set).start()
+        when(monkeypatch, "tool_started", server.cancel.set)
         result = run(server, path, tmp_path, heartbeat_s=0.1)
     finally:
         runtime.subprocess.Popen = original
@@ -197,10 +207,10 @@ def test_cancel_during_a_tool_kills_the_harness_before_the_ack(tmp_path):
     assert "tool_finished" not in [row["event"] for row in events(tmp_path)]
 
 
-def test_cancel_during_a_model_call_reports_unknown_cost_instead_of_zero(tmp_path):
+def test_cancel_during_a_model_call_reports_unknown_cost_instead_of_zero(tmp_path, monkeypatch):
     path = write(tmp_path, lambda f: f["model"][0].update(delay_ms=60_000))
     server = Server(path)
-    threading.Timer(0.5, server.cancel.set).start()
+    when(monkeypatch, "model_started", server.cancel.set)
     assert run(server, path, tmp_path, heartbeat_s=0.1)["status"] == "cancelled"
     assert server.reports[0]["cost"] == {"state": "unknown"}
 
@@ -212,13 +222,10 @@ def test_harness_killed_during_a_tool_still_reports_the_known_cost(tmp_path, mon
         children.append(original(*args, **kwargs))
         return children[0]
     monkeypatch.setattr(runtime.subprocess, "Popen", spawn)
-    record = runtime._Run._record
-    def killing(self, event, **fields):
-        record(self, event, **fields)
-        if event == "tool_started":
-            children[0].kill()  # the reply is written to a pipe nobody reads
-            children[0].wait()
-    monkeypatch.setattr(runtime._Run, "_record", killing)
+    def kill():
+        children[0].kill()  # the reply is written to a pipe nobody reads
+        children[0].wait()
+    when(monkeypatch, "tool_started", kill)
     server = Server(path)
     assert run(server, path, tmp_path)["status"] == "failed"
     assert server.reports[0]["exit_reason"].startswith("infra:harness_exited")
@@ -264,7 +271,7 @@ def test_unreported_charge_blocks_the_next_paid_call(tmp_path):
 
 def test_wall_time_kills_the_run_and_keeps_known_cost(tmp_path):
     path = write(tmp_path, lambda f: f["tools"][0].update(delay_ms=60_000))
-    server = Server(path, wall_time_s=1)
+    server = Server(path, wall_time_s=3)
     assert run(server, path, tmp_path)["status"] == "timed_out"
     assert server.reports[0]["cost"]["amount_usd"] == "0.00150000"
 
@@ -296,13 +303,9 @@ def test_unanswered_heartbeat_does_not_extend_the_limits(tmp_path, wall_time_s, 
 
 
 def test_host_that_slept_past_the_lease_starts_no_other_call(tmp_path, monkeypatch):
-    now, record, slept = runtime._now, runtime._Run._record, []
+    now, slept = runtime._now, []
     monkeypatch.setattr(runtime, "_now", lambda: now() + sum(slept))
-    def sleeping(self, event, **fields):
-        record(self, event, **fields)
-        if event == "tool_finished":
-            slept.append(3600)
-    monkeypatch.setattr(runtime._Run, "_record", sleeping)
+    when(monkeypatch, "tool_finished", lambda: slept.append(3600))
     server = Server(EXAMPLE, wall_time_s=120)
     assert run(server, EXAMPLE, tmp_path)["status"] == "uncertain"
     assert server.reports[0]["exit_reason"].startswith("infra:lease_lapsed")
