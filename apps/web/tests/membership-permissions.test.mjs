@@ -77,6 +77,7 @@ test("viewer sees prompt content without creation affordances", async () => {
     const { default: Page } = loadTs("app/o/[org]/p/[project]/prompts/page.tsx", {
       "@/lib/api": { hasAuthToken: async () => true, resolveProject: async () => resolved(permissions), getPrompts: async () => ({ data: [] }) },
       "@/lib/actions": { createPromptAction: "/create" },
+      "@/components/ActionForm": { ActionForm: "form" },
     });
     const html = render(await Page({ params, searchParams: Promise.resolve({}) }));
     assert.match(html, /Prompts/); assert.equal(html.includes("Novo prompt"), permissions.includes("write")); assert.equal(html.includes('action="/create"'), permissions.includes("write"));

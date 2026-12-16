@@ -21,7 +21,8 @@ test.beforeAll(async () => {
       if (req.headers.authorization !== "Bearer personal-session") status = 401;
       body = { user: { id: "user", name: "Pessoa de teste", email: "test@example.test" }, workspace: null };
     } else if (url.pathname === "/v1/resolve") {
-      body = { org_id: "org-id", project_id: "owned-project", org_name: "Organização", project_name: "Atendimento" };
+      body = { org_id: "org-id", project_id: "owned-project", org_name: "Organização", project_name: "Atendimento",
+        membership: { role: "owner", permissions: ["admin", "destructive", "read", "write"] } };
     } else if (url.pathname === "/v1/traces/trace-1" && req.method === "DELETE") {
       deletes.push(req.headers.authorization ?? "");
       status = req.headers.authorization === "Bearer personal-session" ? deleteStatus : 401;

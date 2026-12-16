@@ -38,6 +38,9 @@
 
 ### Fixed
 
+- Investigation, case, import, comparison, runner, prompt, rubric, and password
+  recovery forms keep the typed text and the selections when saving fails.
+  Before, they went back to their initial values.
 - Task, runner, and execution endpoints now commit before they respond. Seven of
   them, including credential revocation, budget updates, cancellation, and
   runner completion, could report success and then fail to save the change.

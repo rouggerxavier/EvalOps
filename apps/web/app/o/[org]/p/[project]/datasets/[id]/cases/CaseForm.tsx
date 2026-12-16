@@ -2,6 +2,7 @@
 import { useActionState, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 import type { CuratedCase } from "@/lib/investigation-types";
+import { keepOnError } from "@/lib/keep-on-error";
 import { classifyDataset, saveCase } from "./actions";
 function Submit({ ready, label }: { ready: boolean; label: string }) {
   const { pending } = useFormStatus();
@@ -11,7 +12,7 @@ export function CaseForm({ org, project, dataset, current, trace, environment }:
   const [state, action] = useActionState(saveCase, {});
   const [operation, setOperation] = useState("");
   useEffect(() => setOperation(crypto.randomUUID()), [current?.revision]);
-  return <form action={action} className="ops-form">
+  return <form action={action} onReset={keepOnError(state)} className="ops-form">
     <input type="hidden" name="org" value={org} /><input type="hidden" name="project" value={project} /><input type="hidden" name="dataset" value={dataset} />
     <input type="hidden" name="id" value={current?.id ?? ""} /><input type="hidden" name="revision" value={current?.revision ?? 0} /><input type="hidden" name="operation" value={operation} />
     <input type="hidden" name="environment" value={environment} />
@@ -28,7 +29,7 @@ export function ClassificationForm({ org, project, dataset, trace }: { org: stri
   const [state, action] = useActionState(classifyDataset, {});
   const [operation, setOperation] = useState("");
   useEffect(() => setOperation(crypto.randomUUID()), []);
-  return <form action={action} className="ops-form">
+  return <form action={action} onReset={keepOnError(state)} className="ops-form">
     <input type="hidden" name="org" value={org} /><input type="hidden" name="project" value={project} /><input type="hidden" name="dataset" value={dataset} /><input type="hidden" name="trace" value={trace ?? ""} /><input type="hidden" name="operation" value={operation} />
     <label className="ops-form__field">Origem declarada<select name="environment" defaultValue="dev"><option value="dev">Dev</option><option value="staging">Staging</option><option value="prod">Produção</option></select></label>
     <p>Confira a origem dos itens antes de confirmar. Esta classificação inicial é auditada e não autoriza cópia entre ambientes.</p>

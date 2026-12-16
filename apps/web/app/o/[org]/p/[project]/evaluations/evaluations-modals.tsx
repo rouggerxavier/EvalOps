@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo } from "react";
 import { ArrowUp, Play, Plus } from "lucide-react";
 
+import { ActionForm } from "@/components/ActionForm";
 import { Metric } from "@/components/ui/Metric";
 import { Modal } from "@/components/ui/Modal";
 import {
@@ -191,7 +192,7 @@ export function EvaluationsModals({ org, project, projectId, rubrics, traces, dr
         subtitle="Cole o YAML da rubrica. Slug e avaliadores são lidos do YAML."
         width={620}
       >
-        <form action={createRubricAction} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <ActionForm action={createRubricAction} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <input type="hidden" name="org" value={org} />
           <input type="hidden" name="project" value={project} />
           <input type="hidden" name="project_id" value={projectId} />
@@ -212,7 +213,7 @@ export function EvaluationsModals({ org, project, projectId, rubrics, traces, dr
               <Plus size={11} /> Criar rubrica
             </button>
           </div>
-        </form>
+        </ActionForm>
       </Modal>
     );
   }
@@ -226,7 +227,7 @@ export function EvaluationsModals({ org, project, projectId, rubrics, traces, dr
         subtitle={drawerRow.slug}
         width={620}
       >
-        <form action={publishRubricAction} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <ActionForm action={publishRubricAction} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <input type="hidden" name="org" value={org} />
           <input type="hidden" name="project" value={project} />
           <input type="hidden" name="rubric_id" value={drawerRow.rubric_id} />
@@ -247,7 +248,7 @@ export function EvaluationsModals({ org, project, projectId, rubrics, traces, dr
               <ArrowUp size={11} /> Publicar v{drawerRow.current_version + 1}
             </button>
           </div>
-        </form>
+        </ActionForm>
       </Modal>
     );
   }
