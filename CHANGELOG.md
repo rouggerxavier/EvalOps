@@ -10,12 +10,27 @@
 - The executions screens show the budget hold, known or unknown spend, runner
   lease, attempt, and why an outcome is uncertain. Spend declared by a fixture
   is labelled `(simulado)`.
+- Opt-in trace retention per project. Owners set the period in Settings or
+  through `/v1/projects/{id}/trace-retention`, after a preview of the impact.
+  The daily maintenance cleanup then permanently deletes older traces. It is off
+  by default. See the [retention runbook](docs/ops/retencao-traces.md).
 
 ### Changed
 
 - `dispatch` and `dispatch_available` now report whether the project policy and
   the organization budget are enabled, instead of always `false`. The API still
   runs no code, and `managed_sandbox` stays `false`.
+- The monthly judge budget uses UTC month bounds on every database and keeps
+  counting the known cost of evaluations deleted by trace retention.
+- `python -m app.maintenance.cleanup` has the `trace-retention` target, and
+  reports `skipped_busy`, `skipped_pending`, and `skipped_referenced`.
+- The worker writes the same structured JSON logs as the API. They now include
+  the daily cleanup counts.
+
+### Upgrade notes
+
+- Migration `0024_trace_retention` adds two columns and four indexes built
+  concurrently. Upgrade every API and worker instance before enabling retention.
 
 ## 0.1.0
 

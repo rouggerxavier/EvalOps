@@ -107,6 +107,50 @@ def test_maintenance_cleanup_job_applies_run_all_in_batches(monkeypatch) -> None
         assert [row.jti for row in db.query(RevokedToken).all()] == ["jti_live"]
 
 
+def test_long_maintenance_cleanup_frees_the_job_and_finishes(monkeypatch) -> None:
+    import asyncio
+    from threading import Event
+
+    from app.workers import maintenance_worker
+
+    release, finished = Event(), Event()
+
+    def slow(factory, should_stop):
+        assert release.wait(10)
+        finished.set()
+
+    monkeypatch.setattr(maintenance_worker, "REPORT_AFTER_SECONDS", 0.05)
+    monkeypatch.setattr(maintenance_worker, "_cleanup", slow)
+
+    async def scenario():
+        assert await maintenance_worker.maintenance_cleanup_job({"db_session_factory": None}) == {"status": "running"}
+        release.set()
+
+    asyncio.run(scenario())  # closing the loop waits for its threads, as the worker process does
+    assert finished.is_set()
+
+
+def test_worker_configures_logs_that_name_the_exception_without_its_text(monkeypatch) -> None:
+    import asyncio
+    import json
+    import logging
+    import sys
+
+    import app.workers.settings as settings_module
+    from app.logging_config import _JsonFormatter
+
+    configured = []
+    monkeypatch.setattr(settings_module, "configure_logging", lambda: configured.append(True))
+    asyncio.run(settings_module.startup({}))
+    assert configured == [True]
+    try:
+        raise ValueError("customer text")
+    except ValueError:
+        record = logging.LogRecord("evalops.x", logging.ERROR, __file__, 1, "handled", None, sys.exc_info())
+    line = _JsonFormatter().format(record)
+    assert json.loads(line)["exception"] == "ValueError" and "customer text" not in line
+
+
 def test_worker_settings_registers_invitation_and_recovery():
     from app.workers.settings import WorkerSettings
     from app.workers.invitation_worker import send_invitation_job

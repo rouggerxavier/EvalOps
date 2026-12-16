@@ -28,7 +28,9 @@ prévia informa essa dependência e não tenta contorná-la.
 Custos desconhecidos não são zero. As fontes de custo podem se sobrepor e não
 devem ser somadas entre si. Custos de traces, avaliações e experimentos usam o
 mês UTC de criação do registro; o gasto de execução usa a conta do período.
-Reservas de orçamento não são tratadas como gasto conhecido.
+Reservas de orçamento não são tratadas como gasto conhecido. O custo de avaliações
+já apagadas pela [retenção de traces](retencao-traces.md) aparece na fonte
+`organization_purged_evaluation_counter`.
 
 O inventário não adquire locks de escrita. Mudanças concorrentes podem alterar
 as contagens durante a consulta. Referências a arquivos não verificam sua

@@ -18,7 +18,7 @@ from app.domain.services.usage_service import (
     get_or_create_counter,
 )
 from app.models import AuditLog, ExportJob, HumanFeedback, Plan, Project, Trace, User, utcnow
-from app.ownership import Actor, actor_access, load_export, load_project, load_trace, trace_access
+from app.ownership import Actor, actor_access, hold_trace, load_export, load_project, load_trace, trace_access
 from app.schemas import ExportJobCreate, ExportJobOut, ExportListResponse, HumanFeedbackCreate, HumanFeedbackOut
 from app.security import new_id
 from app.timestamps import server_timestamp
@@ -71,6 +71,7 @@ def create_feedback_by_client_id(
 def _create_feedback(payload: HumanFeedbackCreate, trace: Trace, actor: Actor, db: Session) -> dict:
     if payload.thumbs is None and payload.rating is None and (payload.comment or "").strip() == "":
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="feedback_empty")
+    hold_trace(db, trace)
     row = HumanFeedback(
         id=new_id("fbk"),
         trace_id=trace.id,

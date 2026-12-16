@@ -1,4 +1,5 @@
 import { MembershipManagement } from "./membership-management";
+import { TraceRetention } from "./trace-retention";
 import { getSession } from "@/lib/auth";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 
@@ -137,7 +138,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
       <header className="page-header">
         <div>
           <h1 className="page-header__title">Ajustes</h1>
-          <p className="page-header__subtitle">Avaliação automática, Quality Gate, projeto, plano e membros da organização.</p>
+          <p className="page-header__subtitle">Avaliação automática, Quality Gate, retenção de traces, projeto, plano e membros da organização.</p>
         </div>
       </header>
 
@@ -151,6 +152,8 @@ export default async function SettingsPage({ params, searchParams }: Props) {
       {qp.sampling_saved === "1" ? <p className="ops-note" role="status">Avaliação automática salva. A regra vale para novos traces.</p> : null}
       {qp.sampling_retried === "1" ? <p className="ops-note" role="status">Nova tentativa solicitada. Acompanhe o estado abaixo.</p> : null}
       <SamplingSettings data={samplingData} org={org} project={project} />
+      {resolved.membership?.permissions.includes("destructive") && projectRecord
+        ? <TraceRetention org={org} project={project} projectId={projectRecord.id} currentDays={projectRecord.trace_retention_days ?? null} /> : null}
 
       <div className="grid-2-eq ops-settings-grid">
         <div className="ops-stack">
