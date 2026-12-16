@@ -1,6 +1,7 @@
 """Synchronous evaluation service — Phase 4 MVP."""
 from __future__ import annotations
 
+import json
 import time
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
@@ -9,7 +10,7 @@ from types import SimpleNamespace
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.broken_unicode import storable
+from app.broken_unicode import loads, storable
 from app.domain.evaluators.base import EvaluatorResult
 from app.domain.evaluators.registry import REGISTRY
 from app.domain.rubrics.outcomes import automatic_fail_flags, automatic_failures
@@ -335,7 +336,7 @@ def run_evaluation(
             score=result.score,
             passed=result.passed,
             reasoning=storable(result.reasoning),
-            raw_output=result.raw_output,
+            raw_output=loads(json.dumps(result.raw_output)),  # it goes out in the response before it is ever read back
             cost_usd=result.cost_usd,
             latency_ms=result.latency_ms,
         )

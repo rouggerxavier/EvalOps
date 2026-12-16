@@ -81,7 +81,7 @@ def test_trace_stored_before_the_fix_opens_and_exports():
 
 
 def test_hostile_body_is_cleaned_in_linear_time():
-    for filler in (rb"\n", rb"\\", b"\\u", rb"\ud83d\ude00", b"\xed", b"a"):
+    for filler in (rb"\n", rb"\\", b"\\u", rb"\ud83d\ude00", b"\xed", b"a", b"a\xed\xa0\xbd"):
         document = b'"' + filler * (4_000_000 // len(filler)) + rb"\ud83d" + b'"'
         start = time.perf_counter()
         replace_lone_surrogates(document)
@@ -92,11 +92,11 @@ def test_judge_answer_with_broken_text_is_kept(monkeypatch):
     headers, project, key = tracing._bootstrap_project_and_key(client)
     trace_id = send("/v1/traces", tracing._trace_payload("judged"), **{"X-EvalOps-Key": key}).json()["results"][0]["trace_id"]
     rubric = client.post(f"/v1/projects/{project}/rubrics", headers=headers, json={"yaml_source": _keyword_rubric_yaml()}).json()["rubric"]
-    monkeypatch.setitem(eval_service.REGISTRY, "keyword_presence", lambda *_, **__: EvaluatorResult(score=1.0, passed=True, reasoning="a\x00b \ud83d"))
+    monkeypatch.setitem(eval_service.REGISTRY, "keyword_presence", lambda *_, **__: EvaluatorResult(score=1.0, passed=True, reasoning="a\x00b \ud83d", raw_output={"raw": "\x00 \ud83d"}))
     run = send("/v1/evaluations/run", {"trace_id": trace_id, "rubric_id": rubric["id"]}, **headers)
     assert run.status_code < 300, run.text
     with SessionLocal() as db:
-        assert db.query(m.EvaluationScore.reasoning).scalar() == "a\ufffdb \ufffd"
+        assert db.query(m.EvaluationScore.reasoning, m.EvaluationScore.raw_output).one() == ("a\ufffdb \ufffd", {"raw": "\x00 \ufffd"})
 
 
 @pytest.mark.parametrize("message, status", [

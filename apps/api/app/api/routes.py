@@ -671,7 +671,9 @@ def list_traces(
         tag_key, tag_value = tag.split(":", 1)
         tags = Trace.tags
         if db.get_bind().dialect.name == "postgresql":  # one unreadable tag would fail the search of the whole project
-            tags = cast(func.regexp_replace(cast(tags, Text), POSTGRES_UNREADABLE, POSTGRES_READABLE, "g"), JSON)
+            raw = cast(tags, Text)
+            readable = func.regexp_replace(raw, POSTGRES_UNREADABLE, POSTGRES_READABLE, "g")
+            tags = cast(case((func.strpos(raw, r"\u") > 0, readable), else_=raw), JSON)
         query = query.filter(tags[tag_key].as_string() == tag_value)
     if user_ref:
         query = query.filter(Trace.user_ref == user_ref)
