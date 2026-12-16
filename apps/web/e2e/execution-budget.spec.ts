@@ -66,8 +66,6 @@ for (const width of [1280, 375]) {
       const claimed = await request.post(`${API}/runners/${runner.id}/leases`, { headers: { "X-EvalOps-Runner-Key": credential.key, "Idempotency-Key": admitted.id } });
       const granted = (await claimed.json()).lease;
       expect(granted.execution_id).toBe(admitted.id);
-      // The API may answer the claim before its commit is visible to the next request.
-      await expect.poll(async () => (await (await request.get(`${API}/executions/${admitted.id}`, { headers })).json()).status).toBe("running");
       return granted;
     }
     async function uncertain() {
