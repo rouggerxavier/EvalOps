@@ -14,7 +14,7 @@ from app.domain.services.usage_service import current_period, get_or_create_coun
 from app.workers.queue import get_arq_pool
 from app.workers.replay_worker import book_replay_cost, estimate_replay_reservation, set_replay_status
 from app.models import Span, Trace, TraceFlag, User, utcnow
-from app.ownership import load_trace
+from app.ownership import hold_trace, load_trace
 from app.schemas import (
     BulkTraceFlagIn,
     BulkTraceFlagOut,
@@ -124,6 +124,7 @@ def flag_trace(
     existing = _find_recent_flag(db, trace.id, user.id, payload.reason)
     if existing:
         return existing
+    hold_trace(db, trace)
     flag = _trace_flag(trace, user, payload)
     db.add(flag)
     record_audit(
@@ -172,6 +173,7 @@ def bulk_flag_traces(
             flags.append(existing)
             skipped_ids.append(trace.id)
             continue
+        hold_trace(db, trace)
         flag = _trace_flag(trace, user, payload)
         db.add(flag)
         flags.append(flag)

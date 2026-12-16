@@ -153,7 +153,7 @@ export default async function SettingsPage({ params, searchParams }: Props) {
       {qp.sampling_retried === "1" ? <p className="ops-note" role="status">Nova tentativa solicitada. Acompanhe o estado abaixo.</p> : null}
       <SamplingSettings data={samplingData} org={org} project={project} />
       {resolved.membership?.permissions.includes("destructive") && projectRecord
-        ? <TraceRetention org={org} project={project} projectId={projectRecord.id} currentDays={projectRecord.trace_retention_days} /> : null}
+        ? <TraceRetention org={org} project={project} projectId={projectRecord.id} currentDays={projectRecord.trace_retention_days ?? null} /> : null}
 
       <div className="grid-2-eq ops-settings-grid">
         <div className="ops-stack">

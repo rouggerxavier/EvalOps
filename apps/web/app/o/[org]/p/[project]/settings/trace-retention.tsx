@@ -81,14 +81,15 @@ export function TraceRetention({ org, project, projectId, currentDays }: Props) 
           : `Retenção de ${days(state.saved.current_days)} salva. Os traces vencidos saem na próxima limpeza diária.`}</p> : null}
       </Card>
       {preview ? <dialog ref={dialog} className={styles.dialog} aria-labelledby="trace-retention-title" aria-describedby="trace-retention-impact"
-        onCancel={(event) => { event.preventDefault(); if (!pending) setState({}); }}>
+        onCancel={(event) => { event.preventDefault(); if (!pending) setState({}); }}
+        onClose={() => setState({}) /* browsers may close on a repeated Escape even when cancel is prevented */}>
         <h2 id="trace-retention-title">{deletesMore
           ? `Apagar traces após ${days(preview.proposed_days)}?`
           : `Guardar traces por ${days(preview.proposed_days)}?`}</h2>
         <div id="trace-retention-impact">
           <p>Hoje a retenção está {preview.current_days === null ? "desativada" : `em ${days(preview.current_days)}`}. Com o novo prazo, até <strong>{count(preview.eligible_traces, "trace", "traces")}</strong> {preview.eligible_traces === 1 ? "recebido" : "recebidos"} até {utc(preview.cutoff)} {preview.eligible_traces === 1 ? "sai" : "saem"} na próxima limpeza diária, inclusive os ocultos.</p>
           {deletesMore ? <p><strong>Não há como desfazer.</strong> A limpeza apaga o trace com seus spans, avaliações e feedback.</p> : null}
-          <p>Continuam guardados: cópias em datasets, resultados de experimentos, auditoria, exports e backups. Traces citados como evidência em casos, investigações ou execuções não são apagados. O custo das avaliações continua no orçamento do juiz.</p>
+          <p>Continuam guardados: cópias em datasets, resultados de experimentos, auditoria, exports e backups. Traces com replay pendente ou citados como evidência em casos, investigações ou execuções não são apagados. O custo das avaliações continua no orçamento do juiz.</p>
           <p className="ops-note">Contagem de {utc(preview.as_of)}. Ela muda conforme chegam e vencem traces.</p>
         </div>
         {error}

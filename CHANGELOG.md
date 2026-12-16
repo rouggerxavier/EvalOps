@@ -15,6 +15,8 @@
   counting the known cost of evaluations deleted by trace retention.
 - `python -m app.maintenance.cleanup` has the `trace-retention` target, and
   reports `skipped_busy`, `skipped_pending`, and `skipped_referenced`.
+- The worker writes the same structured JSON logs as the API. They now include
+  the daily cleanup counts.
 
 ### Upgrade notes
 

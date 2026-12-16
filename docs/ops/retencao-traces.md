@@ -39,8 +39,13 @@ por padrão). Sem worker, agende a CLI.
 
 A primeira limpeza de um projeto antigo pode levar horas. Depois de 240 s o job
 registra `maintenance.cron_continues` e a limpeza segue em segundo plano no mesmo
-worker, até `maintenance.cron_done`. Reiniciar o worker é seguro: o restante fica
-para a limpeza seguinte. Para não ocupar o worker, faça a primeira pela CLI.
+worker, até `maintenance.cron_done`. Reiniciar o worker é seguro: ele termina o trace
+atual e o restante fica para a limpeza seguinte. Para não ocupar o worker, faça a
+primeira pela CLI.
+
+O log do worker traz as contagens da tabela abaixo em
+`maintenance.cleanup.trace_retention`, só dos traces, e em `maintenance.cron_done`,
+somadas às das outras limpezas.
 
 ```bash
 cd apps/api
@@ -62,13 +67,28 @@ python -m app.maintenance.cleanup --target trace-retention --apply --limit 1000 
 | `scanned` | Traces vencidos examinados | |
 | `deleted_rows` | Traces apagados, ou que seriam apagados na simulação | |
 | `skipped_busy` | Avaliação, amostragem, replay ou outra limpeza usa o trace agora | Nenhuma: a próxima limpeza tenta de novo |
-| `skipped_pending` | Replay em fila ou em execução | Se persistir por dias, o replay travou: veja o worker |
+| `skipped_pending` | Replay em fila ou em execução | Se persistir por dias, veja [Replay travado](#replay-travado) |
 | `skipped_referenced` | Caso, investigação ou execução classificada cita o trace | Nenhuma: ele fica enquanto a citação existir |
 | `skipped_unsafe` | Dados que contradizem o projeto ou a organização do trace | Investigue os IDs de `unsafe_ids` (até 100) |
-| `errors` | Falha de banco em um trace, desfeita por inteiro | Veja `maintenance.cleanup.trace_retention_failed` no log |
+| `errors` | Falha de banco em um trace, desfeita por inteiro | Veja `trace_id` e `error` em `maintenance.cleanup.trace_retention_failed` no log |
 
 A simulação não testa os locks dos workers, então `skipped_busy` é sempre 0 nela.
 Com `errors`, a CLI continua nos demais traces e termina com código 1.
+
+### Replay travado
+
+Se o worker cair no meio de um replay, o trace pode ficar em `queued` ou `running`
+para sempre, e a retenção não o apaga. O mesmo vale se o cliente enviar
+`replay_status` no `metadata` da ingestão. Com o worker parado, ou com a certeza de
+que não há job para esse trace, encerre o replay no banco:
+
+```sql
+UPDATE traces
+SET metadata = jsonb_set(metadata::jsonb, '{replay_status}', '"failed"')::json
+WHERE id = '<trace_id>' AND metadata ->> 'replay_status' IN ('queued', 'running');
+```
+
+A reserva de custo do replay continua contada no orçamento do mês em que foi feita.
 
 ## O que sai e o que fica
 
@@ -86,6 +106,8 @@ Ficam:
 Consequências esperadas:
 
 - gráficos e relatórios históricos encolhem, porque leem os traces existentes;
+- avaliar de novo um trace recente de uma conversa longa usa menos contexto se os
+  turnos antigos já foram apagados;
 - um dataset criado a partir de traces e ainda não classificado não pode mais ser
   classificado quando a origem é apagada. O mesmo já acontece ao ocultar o trace;
 - reenviar um trace apagado com o mesmo `client_trace_id` cria um trace novo e
@@ -113,7 +135,8 @@ atual. No SQLite o lock vale dentro de um processo; com mais de um, use PostgreS
    `CONCURRENTLY`, sem bloquear a ingestão, e podem demorar em tabelas grandes. Se a
    criação for interrompida, rode `alembic upgrade head` de novo: índices inválidos
    são refeitos.
-2. Atualize **todas** as instâncias da API e dos workers antes de ativar um prazo.
+2. Atualize a API e os workers, depois a web. Atualize **todas** as instâncias antes
+   de ativar um prazo.
    Uma versão antiga ignora o custo transferido e conta menos gasto do que houve.
 3. Ative um projeto, confira a simulação e só então os demais.
 

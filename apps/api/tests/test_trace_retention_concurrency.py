@@ -11,11 +11,13 @@ import pytest
 from sqlalchemy import text
 
 from app import models as m
+from app.api import routes_sampling
 from app.domain.evaluators.base import EvaluatorResult
 from app.domain.services import eval_service, trace_retention_service as retention
 from app.domain.services.sampling_service import process_sample
 from app.domain.services.trace_lock_service import trace_execution_lock
 from app.domain.services.usage_service import current_period
+from app.domain.tasks import service as task_service
 from app.maintenance import cleanup
 from app.security import generate_api_key, hash_api_key
 from app.workers import replay_worker
@@ -36,11 +38,11 @@ def advisory_locks(env):
                                  " (SELECT oid FROM pg_database WHERE datname = current_database())")).scalar()
 
 
-def wait_until_blocked(env, running):
-    """Return once another connection waits for a row lock, so the race under test is really happening."""
+def wait_until_blocked(env, running, waiting=1):
+    """Return once ``waiting`` connections wait for a row lock, so the race under test is really happening."""
     deadline = monotonic() + WAIT
     with env.engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-        while not conn.execute(text("SELECT count(*) FROM pg_locks WHERE NOT granted")).scalar():
+        while conn.execute(text("SELECT count(DISTINCT pid) FROM pg_locks WHERE NOT granted")).scalar() < waiting:
             assert monotonic() < deadline and not running.done()
             sleep(0.02)
 
@@ -179,6 +181,112 @@ def test_turning_retention_off_waits_for_one_trace_and_saves_the_rest(pg_env, mo
         summary = running.result(WAIT)
     assert (summary.deleted_rows, summary.errors) == (1, 0)
     assert trace_ids(env) == {"t1", "t2", "t3"}
+
+
+def test_saving_the_period_never_deadlocks_with_an_audited_project_change(pg_env, monkeypatch):
+    """Sampling settings lock the project and then, through the audit row, the organization."""
+    env = pg_env
+    original, retention_put = routes_sampling.record_audit, []
+
+    def race(*args, **kwargs):
+        retention_put.append(pool.submit(lambda: env.client.put(
+            "/v1/projects/p1/trace-retention", headers=headers(),
+            json={"days": 30, "expected_current_days": None, "confirm_historical_deletion": True})))
+        wait_until_blocked(env, retention_put[0])
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(routes_sampling, "record_audit", race)
+    with ThreadPoolExecutor() as pool:
+        sampling = env.client.put("/v1/projects/p1/evaluation-sampling", headers=headers(), json={
+            "enabled": False, "percentage": 10, "rubric_id": None, "rubric_version": None})
+        saved = retention_put[0].result(WAIT)
+    assert (sampling.status_code, saved.status_code) == (200, 200)
+
+
+def test_saving_the_period_never_deadlocks_an_evaluation_and_the_purge(pg_env, monkeypatch):
+    """The evaluation holds the usage counter that the purge wants, and its audit row wants the organization."""
+    env = pg_env
+    set_days(env, 30)
+    add_trace(env, "old", costs=[(m.utcnow(), "0.1")])
+    add_trace(env, "fresh", created_at=NOW)
+    monkeypatch.setitem(eval_service.REGISTRY, "length_bounds",
+                        lambda context, config: EvaluatorResult(score=1, passed=True, cost_usd=0.03))
+    original, rivals = eval_service.record_audit, []
+
+    def race(*args, **kwargs):
+        if not rivals:
+            rivals.append(pool.submit(purge, env))
+            wait_until_blocked(env, rivals[0])
+            rivals.append(pool.submit(lambda: env.client.put("/v1/projects/p1/trace-retention", headers=headers(),
+                                                             json={"days": 60, "expected_current_days": 30})))
+            wait_until_blocked(env, rivals[1], waiting=2)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(eval_service, "record_audit", race)
+    with ThreadPoolExecutor() as pool:
+        assert _evaluate(env.factory, "fresh", "r-p1", 1, "batch")["status"] == "completed"
+        summary, saved = (rival.result(WAIT) for rival in rivals)
+    assert (summary.deleted_rows, summary.errors, saved.status_code) == (1, 0, 200)
+    assert purged_costs(env) == {current_period(m.utcnow()): Decimal("0.1")}
+
+
+@pytest.mark.parametrize("path,body", [
+    ("/v1/traces/old/feedback", {"source": "human", "comment": "late"}),
+    ("/v1/traces/old/flags", {"reason": "other", "note": "late"}),
+    ("/v1/traces/bulk-flag", {"trace_ids": ["old"], "reason": "other", "note": "late"}),
+])
+def test_writing_to_a_trace_being_purged_answers_not_found(pg_env, monkeypatch, path, body):
+    env = pg_env
+    set_days(env, 30)
+    add_trace(env, "old")
+    with paused_purge(env, monkeypatch, "old") as (pool, running, release):
+        request = pool.submit(lambda: env.client.post(path, headers=headers(), json=body))
+        wait_until_blocked(env, request)
+        release.set()
+        assert running.result(WAIT).deleted_rows == 1
+        assert request.result(WAIT).status_code == 404
+
+
+@pytest.mark.parametrize("first", ["citation", "purge"])
+def test_citation_racing_with_the_purge_never_points_to_a_missing_trace(pg_env, monkeypatch, first):
+    env = pg_env
+    set_days(env, 30)
+    add_trace(env, "old")
+    label = {"label_schema_version": 1, "access_revision": 1, "origin_environments": ["prod"],
+             "allowed_environments": ["prod"], "source_refs": []}
+    with env.factory() as db:
+        db.add(m.Dataset(id="data", project_id="p1", slug="data", task_type="text", access_label=label))
+        db.commit()
+
+    def cite():
+        return env.client.post("/v1/datasets/data/cases", headers={**headers(), "Idempotency-Key": "k"}, json={
+            "environment": "prod", "source_refs": ["trace:old"],
+            "case": {"sample_id": "s", "input": {"messages": []}, "expected_output": None, "metadata": {},
+                     "reference_status": "draft"}})
+
+    if first == "purge":
+        with paused_purge(env, monkeypatch, "old") as (pool, running, release):
+            request = pool.submit(cite)
+            wait_until_blocked(env, request)
+            release.set()
+            assert running.result(WAIT).deleted_rows == 1
+            assert request.result(WAIT).status_code == 404
+    else:
+        original, rivals = task_service.audit, []
+
+        def race(*args, **kwargs):
+            if not rivals:
+                rivals.append(pool.submit(purge, env))
+                wait_until_blocked(env, rivals[0])
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(task_service, "audit", race)
+        with ThreadPoolExecutor() as pool:
+            assert cite().status_code == 201
+            summary = rivals[0].result(WAIT)
+        assert (summary.deleted_rows, summary.skipped_referenced, summary.errors) == (0, 1, 0)
+    with env.factory() as db:
+        assert (db.query(m.DatasetItem).count() == 1) == (trace_ids(env) == {"old"}) == (first == "citation")
 
 
 def test_ingestion_goes_on_while_a_trace_is_purged(pg_env, monkeypatch):

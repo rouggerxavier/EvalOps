@@ -113,17 +113,38 @@ def test_long_maintenance_cleanup_frees_the_job_and_finishes(monkeypatch) -> Non
 
     from app.workers import maintenance_worker
 
-    release = Event()
+    release, finished = Event(), Event()
+
+    def slow(factory):
+        assert release.wait(10)
+        finished.set()
+
     monkeypatch.setattr(maintenance_worker, "REPORT_AFTER_SECONDS", 0.05)
-    monkeypatch.setattr(maintenance_worker, "_cleanup", lambda factory: release.wait(10) and {"deleted_rows": 1})
+    monkeypatch.setattr(maintenance_worker, "_cleanup", slow)
 
     async def scenario():
-        ctx = {"db_session_factory": None}
-        assert await maintenance_worker.maintenance_cleanup_job(ctx) == {"status": "running"}
+        assert await maintenance_worker.maintenance_cleanup_job({"db_session_factory": None}) == {"status": "running"}
         release.set()
-        return await ctx["maintenance_cleanup"]
 
-    assert asyncio.run(scenario()) == {"deleted_rows": 1}
+    asyncio.run(scenario())  # closing the loop waits for its threads, as the worker process does
+    assert finished.is_set()
+
+
+def test_worker_logs_are_configured_and_shutdown_stops_the_cleanup(monkeypatch) -> None:
+    import asyncio
+
+    import app.workers.settings as settings_module
+    from app.workers.maintenance_worker import stopping
+
+    configured = []
+    monkeypatch.setattr(settings_module, "configure_logging", lambda: configured.append(True))
+    try:
+        asyncio.run(settings_module.startup({}))
+        assert configured == [True] and not stopping.is_set()
+        asyncio.run(settings_module.shutdown({}))
+        assert stopping.is_set()
+    finally:
+        stopping.clear()
 
 
 def test_worker_settings_registers_invitation_and_recovery():

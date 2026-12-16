@@ -36,6 +36,7 @@ import argparse
 import json
 import logging
 import sys
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -307,7 +308,8 @@ def cleanup_expired_password_resets(session: Session, *, now: datetime | None = 
 
 
 def cleanup_expired_traces(session: Session, *, now: datetime | None = None,
-                           dry_run: bool = True, limit: int | None = None) -> CleanupSummary:
+                           dry_run: bool = True, limit: int | None = None,
+                           should_stop: Callable[[], bool] = lambda: False) -> CleanupSummary:
     """Physically delete traces past their project's opt-in retention, one commit per trace.
 
     Walks each project in ``(created_at, id)`` windows with a cursor, so traces that cannot
@@ -321,7 +323,7 @@ def cleanup_expired_traces(session: Session, *, now: datetime | None = None,
     summary = CleanupSummary(target="trace_retention", dry_run=dry_run)
 
     def done() -> bool:
-        return limit is not None and summary.deleted_rows >= limit
+        return should_stop() or (limit is not None and summary.deleted_rows >= limit)
 
     projects = session.query(Project.id).filter(Project.trace_retention_days.isnot(None)).order_by(Project.id).all()
     for (project_id,) in projects:
@@ -338,9 +340,8 @@ def cleanup_expired_traces(session: Session, *, now: datetime | None = None,
                     # One trace rolled back whole; the next run retries it.
                     session.rollback()
                     summary.errors += 1
-                    logger.error("maintenance.cleanup.trace_retention_failed", extra={
-                        "event": "maintenance.cleanup.trace_retention_failed", "trace_id": trace_id,
-                        "error": type(exc).__name__})
+                    logger.error("maintenance.cleanup.trace_retention_failed trace_id=%s error=%s", trace_id,
+                                 type(exc).__name__, extra={"event": "maintenance.cleanup.trace_retention_failed"})
                     continue
                 if outcome == retention.CONFIG_CHANGED:
                     break  # select again from the cursor, under the current configuration
@@ -349,7 +350,8 @@ def cleanup_expired_traces(session: Session, *, now: datetime | None = None,
                 setattr(summary, outcome, getattr(summary, outcome) + 1)
                 if outcome == retention.SKIPPED_UNSAFE and len(summary.unsafe_ids) < MAX_REPORTED_IDS:
                     summary.unsafe_ids.append(trace_id)
-    logger.info("maintenance.cleanup.trace_retention", extra={"event": "maintenance.cleanup.trace_retention"})
+    logger.info("maintenance.cleanup.trace_retention %s", json.dumps(summary.as_dict(), sort_keys=True),
+                extra={"event": "maintenance.cleanup.trace_retention"})
     return summary
 
 

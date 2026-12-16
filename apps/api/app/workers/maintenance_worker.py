@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import os
 from datetime import datetime, timezone, tzinfo
+from threading import Event
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.maintenance.cleanup import _totals, cleanup_expired_traces, run_expired_rows
@@ -14,6 +16,7 @@ logger = logging.getLogger("evalops.worker.maintenance")
 DEFAULT_MAINTENANCE_HOUR = 3
 CLEANUP_BATCH_SIZE = 1000
 REPORT_AFTER_SECONDS = 240  # below arq's default job_timeout
+stopping = Event()  # set on worker shutdown: the process cannot exit before the cleanup thread ends
 
 
 def maintenance_timezone() -> tzinfo:
@@ -43,17 +46,22 @@ def _cleanup(db_factory) -> dict:
     # Bounded batches, each committed by the cleanup services, so a backlog never runs into job_timeout as one pass.
     now = datetime.now(timezone.utc)
     summaries = []
-    with db_factory() as db:
-        while True:
-            batch = run_expired_rows(db, now=now, dry_run=False, limit=CLEANUP_BATCH_SIZE)
-            summaries.extend(batch)
-            # Stop on a batch that deleted nothing: non-expired or unsafe rows stay and would loop forever.
-            if not any(s.deleted_rows for s in batch):
-                break
-        # Pages through its own windows and commits per trace: skipped traces do not end this pass.
-        summaries.append(cleanup_expired_traces(db, now=now, dry_run=False))
+    try:
+        with db_factory() as db:
+            while True:
+                batch = run_expired_rows(db, now=now, dry_run=False, limit=CLEANUP_BATCH_SIZE)
+                summaries.extend(batch)
+                # Stop on a batch that deleted nothing: non-expired or unsafe rows stay and would loop forever.
+                if not any(s.deleted_rows for s in batch):
+                    break
+            # Pages through its own windows and commits per trace: skipped traces do not end this pass.
+            summaries.append(cleanup_expired_traces(db, now=now, dry_run=False, should_stop=stopping.is_set))
+    except Exception as exc:
+        # The job may be gone by now, so its result cannot be the only report.
+        logger.error("maintenance.cron_failed error=%s", type(exc).__name__, extra={"event": "maintenance.cron_failed"})
+        raise
     totals = _totals(summaries)
-    logger.info("maintenance.cron_done", extra={"event": "maintenance.cron_done", **totals})
+    logger.info("maintenance.cron_done %s", json.dumps(totals, sort_keys=True), extra={"event": "maintenance.cron_done"})
     return totals
 
 
@@ -62,10 +70,9 @@ async def maintenance_cleanup_job(ctx: dict) -> dict:
 
     A longer timeout here would also delay the crash recovery of every other job, which arq derives from the largest one.
     """
-    work = asyncio.create_task(asyncio.to_thread(_cleanup, ctx["db_session_factory"]))
+    work = asyncio.get_running_loop().run_in_executor(None, _cleanup, ctx["db_session_factory"])
     done, _ = await asyncio.wait({work}, timeout=REPORT_AFTER_SECONDS)
     if done:
         return work.result()
-    ctx["maintenance_cleanup"] = work  # the event loop only keeps a weak reference
     logger.info("maintenance.cron_continues", extra={"event": "maintenance.cron_continues"})
     return {"status": "running"}

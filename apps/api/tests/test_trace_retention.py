@@ -1,6 +1,7 @@
 """D2: opt-in physical retention of traces, on SQLite with foreign keys and on PostgreSQL 16."""
 import asyncio
 import json
+import logging
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
@@ -13,6 +14,7 @@ from app.db import Base
 from app.domain.services import eval_service, trace_retention_service as retention
 from app.domain.services.sampling_service import process_sample
 from app.domain.services.usage_service import current_period
+from app.logging_config import _JsonFormatter
 from app.maintenance import cleanup
 from app.workers import maintenance_worker, replay_worker
 from app.workers.evaluation_worker import _evaluate
@@ -140,6 +142,63 @@ def test_blocked_first_windows_do_not_stop_cron_nor_limited_cli(retention_env, m
     totals = asyncio.run(maintenance_worker.maintenance_cleanup_job({"db_session_factory": env.factory}))
     assert (totals["deleted_rows"], totals["skipped_pending"], totals["errors"]) == (3, 5, 0)
     assert trace_ids(env) == {f"stuck{i}" for i in range(5)}
+
+
+def test_worker_log_says_what_was_deleted_and_what_failed(retention_env, monkeypatch):
+    env = retention_env
+    set_days(env, 30)
+    for index in range(3):
+        add_trace(env, f"t{index}", age_days=100 - index)
+    original, lines = retention._delete_trace, []
+
+    def fail(db, trace, run_ids):
+        if trace.id == "t1":
+            raise OperationalError("synthetic", {}, Exception("lost"))
+        original(db, trace, run_ids)
+
+    class Lines(logging.Handler):
+        def emit(self, record):
+            lines.append(json.loads(self.format(record)))
+
+    handler, logger = Lines(), logging.getLogger("evalops")
+    handler.setFormatter(_JsonFormatter())
+    monkeypatch.setattr(retention, "_delete_trace", fail)
+    level = logger.level
+    logger.setLevel(logging.INFO)
+    logger.addHandler(handler)
+    try:
+        asyncio.run(maintenance_worker.maintenance_cleanup_job({"db_session_factory": env.factory}))
+        monkeypatch.setattr(maintenance_worker, "cleanup_expired_traces", lambda *args, **kwargs: 1 / 0)
+        with pytest.raises(ZeroDivisionError):
+            asyncio.run(maintenance_worker.maintenance_cleanup_job({"db_session_factory": env.factory}))
+    finally:
+        logger.removeHandler(handler)
+        logger.setLevel(level)
+    messages = {line["event"]: line["msg"] for line in lines}
+    assert messages["maintenance.cleanup.trace_retention_failed"].endswith("trace_id=t1 error=OperationalError")
+    for event in ("maintenance.cleanup.trace_retention", "maintenance.cron_done"):
+        counts = json.loads(messages[event].removeprefix(event))
+        assert (counts["deleted_rows"], counts["errors"]) == (2, 1)
+    assert messages["maintenance.cron_failed"].endswith("error=ZeroDivisionError")
+
+
+def test_worker_shutdown_stops_between_traces(retention_env, monkeypatch):
+    env = retention_env
+    set_days(env, 30)
+    for index in range(3):
+        add_trace(env, f"t{index}", age_days=100 - index)
+    original = retention._delete_trace
+
+    def stop_after_this_one(db, trace, run_ids):
+        original(db, trace, run_ids)
+        maintenance_worker.stopping.set()
+
+    monkeypatch.setattr(retention, "_delete_trace", stop_after_this_one)
+    try:
+        totals = asyncio.run(maintenance_worker.maintenance_cleanup_job({"db_session_factory": env.factory}))
+    finally:
+        maintenance_worker.stopping.clear()
+    assert totals["deleted_rows"] == 1 and trace_ids(env) == {"t1", "t2"}
 
 
 @pytest.mark.parametrize("stage", ["before-delete", "before-commit"])
