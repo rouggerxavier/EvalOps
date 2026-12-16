@@ -7,7 +7,7 @@ Modo standard. As SPECs continuam normativas; as fases abaixo representam implem
 | F0/F1 | Integradas em main pelo PR #47, merge 124aa18; CI do head verde | CI pós-merge 42888728647 verde; preservar gates existentes |
 | F2 | Integrada em main pelo PR #48, merge 9b25492; CI head verde | Investigações retomáveis com revisões/If-Match, casos revisados por humano, proveniência synthetic/replay e revisão do patch Grankasa local |
 | F3 | Integrada em main pelo PR #49, merge f852dfe; CI head verde | Classificação tipada, validade explícita, métricas e matriz/curvas na mesma API/SDK/web |
-| F4 | Importador e policy/registro integrados (#50/#51); ledger em fechamento | Harness importado primeiro; runner externo somente com ledger/leases/política e testes locais de interrupção/egress |
+| F4 | Importador, policy/registro, planos/ledger e leases integrados (#50, #51, #52, #54); runner de fixtures na fatia 4 | Decisões de produto pendentes em leases e piloto externo autorizado |
 | F5 | Depende de F3 e piloto escolhido | Curvas/recursos/artefatos importados; não escolher domínio de piloto sem evidência |
 | F6 | Condicional, sob demanda | Experimento de valor medido antes de cada expansão; não fabricar resultados de pilotos |
 
@@ -66,14 +66,30 @@ Policy owner-only com revisões/If-Match/recibos, Runner com capabilities/owner 
 
 Gates locais: API completa 806 passed/20 skips; SDK 89 passed; web 256, typecheck/build; E2E humano 375/1280 px, dois passed. Fechamento dirigido: 107 passaram, incluindo owner inativo, paginação/detalhe, matriz de rotas e CAS/migrations PostgreSQL. Migration 0017 aditiva; downgrade com registros recusa. [Operação](../ops/runner-policy-registry.md) e [fatias restantes](runner-control-slices.md).
 
-Importador F4 CI pós-merge 42899576779 verde. Dispatch/ledger/leases continuam pendentes e não são discoverable como entregues. F5 depende de artefatos/retention e piloto de tarefa; F6 segue condicional à demanda medida.
+Importador F4 CI pós-merge 42899576779 verde. Na data desta entrega, dispatch, ledger e leases ainda estavam pendentes; as seções seguintes registram a conclusão. F5 depende de artefatos/retention e piloto de tarefa; F6 segue condicional à demanda medida.
 
-## Controle F4 — planos e ledger (em fechamento)
+## Controle F4 — planos e ledger
 
-PR #51 integrado em main (7f1680c), CI pós-merge 42902773726 verde. Próxima fatia implementa budget explícito de organização, planos imutáveis e admissão atômica 202/queued com reserva por organização/projeto. Quotas em unidades inteiras de 10^-8 USD, ledger Decimal append-only, custo unknown não vira zero e retém slot mesmo na virada do mês. Cancelar antes do lease libera hold uma vez; importações não se convertem em autorização para execução.
+PR #51 integrado em main (7f1680c), CI pós-merge 42902773726 verde. Planos e ledger integrados em 2026-11-12 pelo PR #52 (merge 5292443), CI pós-merge 43267867360 verde. A fatia implementa budget explícito de organização, planos imutáveis e admissão atômica 202/queued com reserva por organização/projeto. Quotas em unidades inteiras de 10^-8 USD, ledger Decimal append-only, custo unknown não vira zero e retém slot mesmo na virada do mês. Cancelar antes do lease libera hold uma vez; importações não se convertem em autorização para execução.
 
 API/SDK/CLI/web compartilham planos, registros e ledger. Admissão requer read+write+evaluate, pois produzirá predições; avaliação offline existente continua read+evaluate. Headers/segredos originais não são persistidos. Recibos antigos de policy/runner são preservados com normalização dos novos defaults.
 
 Gates já observados: API completa 823 passed/22 skips; SDK 90; web 256/typecheck; E2E admissão/cancelamento 375/1280 px, dois passaram após corrigir interação do upload antes da hidratação. Compatibilidade de policy/registro e budget: 22 passaram; financeiro/concorrência PostgreSQL: 19 passaram; preservação de capturas SQLite/PostgreSQL: quatro passaram. Fechamento final: 124 passaram após revalidação de cancelamento e budget owner sob lock; build web passou. Downgrade bloqueado com evidência recebe prova explícita em SQLite/PostgreSQL.
 
-[Decisões de contabilidade](execution-ledger-design.md), [operação](../ops/execution-plans-ledger.md). Leases/heartbeat/ack/runtime ainda pendentes; dispatch permanece false. Nenhuma chamada paga, mensagem ou tráfego produtivo executado.
+[Decisões de contabilidade](execution-ledger-design.md), [operação](../ops/execution-plans-ledger.md). Nenhuma chamada paga, mensagem ou tráfego produtivo executado.
+
+## Controle F4 — leases e terminalização
+
+Integrado em 2026-11-12 pelo PR #54 (merge 917ea92), CI pós-merge 43312218461 verde. Lease único com TTL de 60 s e heartbeat de 20 s, revalidação da identidade original em claim, heartbeat e complete, cancelamento com ack e relatório tardio guardado como evidência. Perda do runner deixa a execução uncertain, com reserva e slot retidos, e não cria outra tentativa. O PR #56 bloqueou DELETE em attempts. O PR #57 (merge f322408, CI pós-merge 43440287334 verde) deu 30 s de folga ao prazo de wall time.
+
+[Operação](../ops/runner-leases.md) e [fechamento](../audits/f4-leases-fechamento-2026-11-12.md).
+
+## Controle F4 — runner de fixtures (2026-12-15)
+
+Fatia 4. `evalops runner-fixture` usa claim, heartbeat e complete, sem mudar o protocolo, para executar dois turnos com modelo e ferramentas falsos. O supervisor guarda a chave e confere os limites antes de cada efeito. O harness roda em container sem rede, sem credenciais e sem arquivos do host. `dispatch` passa a refletir policy e budget habilitados; `managed_sandbox` continua false. As telas mostram reserva, gasto desconhecido, lease e o motivo da incerteza.
+
+Provas em PostgreSQL 16 e Redis 7 dedicados e descartáveis, com API real, processo do SDK e container: custo exato liquidado uma vez; claim duplicado que chega atrasado não derruba a execução; `SIGKILL` após o gasto deixa uma única chamada, execução uncertain, reserva e slot retidos; cancelamento durante uma ferramenta é confirmado depois que o container some; rede externa negada, com controle positivo na rede padrão. A E2E em 375/1280 px repete sucesso, cancelamento e morte do worker esperando o lease real de 60 s.
+
+Gates locais: API completa 1023 passed/119 skips, mais 5 provas em PostgreSQL/Redis/container (a de Ctrl+C entrou depois e roda no CI); SDK 188 passed em Python 3.9 e 3.12; web 282, typecheck/build; E2E de execuções 8 passed, uma delas na segunda tentativa, porque a compilação inicial do `next dev` passou do limite de 5 s. A E2E encontrou uma corrida na remoção do container (`docker rm` volta antes da limpeza de `--rm`), corrigida com espera limitada e teste de regressão. Uma revisão independente encontrou mais oito defeitos em duas passagens, todos corrigidos. Os principais: relatório perdido quando o harness morre no meio de uma resposta, pasta de evidência sem escrita consumindo a execução, publicação desistindo antes do fim do lease, variáveis de proxy do Docker entrando no container e textos de proveniência e custo na web. Uma segunda revisão independente encontrou mais seis, também corrigidos: prazos que só o heartbeat conferia, erro do supervisor sem relatório, testes que aceitavam comportamento quebrado, gasto de fixture mostrado como real, imagem sem registro na evidência e `succeeded` sem uma saída por turno. A correção confirmou e resolveu duas suspeitas: o relógio do Python para enquanto o computador dorme, e um claim duplicado atrasado invalidava o token em uso. Uma terceira revisão, sem bloqueador, levou a relatar Ctrl+C, limitar a espera pelo heartbeat, contar `wall_time_s` do primeiro claim e cobrir regras que nenhum teste acusava. Nenhuma migration, chamada paga ou tráfego produtivo.
+
+Os itens em "Pendente de decisão (produto)" de [leases](../ops/runner-leases.md) seguem sem decisão. O piloto externo com aplicação real também continua separado. [Runbook](../runbooks/fixture-runner.md).

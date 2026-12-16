@@ -4,6 +4,12 @@
 
 ### Added
 
+- `evalops runner-fixture` runs one leased execution with a fake two-turn model
+  and fake tools in a container without network. See the
+  [fixture runner runbook](docs/runbooks/fixture-runner.md).
+- The executions screens show the budget hold, known or unknown spend, runner
+  lease, attempt, and why an outcome is uncertain. Spend declared by a fixture
+  is labelled `(simulado)`.
 - Opt-in trace retention per project. Owners set the period in Settings or
   through `/v1/projects/{id}/trace-retention`, after a preview of the impact.
   The daily maintenance cleanup then permanently deletes older traces. It is off
@@ -11,6 +17,9 @@
 
 ### Changed
 
+- `dispatch` and `dispatch_available` now report whether the project policy and
+  the organization budget are enabled, instead of always `false`. The API still
+  runs no code, and `managed_sandbox` stays `false`.
 - The monthly judge budget uses UTC month bounds on every database and keeps
   counting the known cost of evaluations deleted by trace retention.
 - `python -m app.maintenance.cleanup` has the `trace-retention` target, and

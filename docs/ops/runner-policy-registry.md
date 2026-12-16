@@ -1,6 +1,6 @@
 # Política e identidade de runner
 
-Fundação de controle F4. Esta entrega configura policy e registro; dispatch permanece indisponível. Nenhum processo, lease ou reserva é criado por registrar um runner ou salvar uma policy enabled.
+Fundação de controle F4. Esta entrega configura policy e registro. Nenhum processo, lease ou reserva é criado por registrar um runner ou salvar uma policy enabled.
 
 ## Administração humana
 
@@ -32,7 +32,7 @@ CLI:
 evalops runner-capabilities RUNNER_ID --json
 ```
 
-Esse comando exige EVALOPS_RUNNER_KEY; não usa EVALOPS_API_KEY como fallback. Dispatch_available e managed_sandbox continuam false. RunnerClient compartilha o transporte HTTP, mas não herda métodos de leitura geral do Client.
+Esse comando exige EVALOPS_RUNNER_KEY; não usa EVALOPS_API_KEY como fallback. `dispatch_available` é true somente com policy e budget da organização habilitados; `managed_sandbox` continua false. RunnerClient compartilha o transporte HTTP, mas não herda métodos de leitura geral do Client.
 
 ## Evidência e rollback
 
@@ -40,4 +40,4 @@ Migration 0017 aditiva: revisões de policy, registro e credenciais hash. Guards
 
 Testes cobrem CAS, histórico imutável, roles/IDOR, segredo ausente em consultas, revogação, expiração, owner removido e chave usada em runner errado/API comum. Corrida de policy é verificada em PostgreSQL dedicado. E2E humano em 375/1280 px cobre criação/revogação da chave e disable. Nenhum teste realiza chamada paga ou usa credenciais de produção.
 
-Próxima entrega precisa de ledger, plano selado, leases, revalidação da credencial original e fontes, cancelamento/ack e retenção de gasto incerto. Registro sozinho não comprova isolamento do processo cliente.
+As entregas seguintes acrescentaram [planos e ledger](execution-plans-ledger.md), [leases](runner-leases.md) e o [runner de fixtures](../runbooks/fixture-runner.md). Registro sozinho não comprova isolamento do processo cliente.

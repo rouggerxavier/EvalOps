@@ -7,6 +7,7 @@ import uuid
 
 import httpx
 from evalops.client import Client
+from evalops.fixture_runtime import IMAGE, run_once as run_fixture
 from evalops.runner import RunnerClient
 
 
@@ -53,6 +54,13 @@ def main(argv=None):
     execution_import.add_argument("--idempotency-key", required=True)
     runner_capabilities = commands.add_parser("runner-capabilities")
     runner_capabilities.add_argument("id")
+    runner_fixture = commands.add_parser("runner-fixture", help="run one leased execution with a fake model and fake tools")
+    runner_fixture.add_argument("id")
+    runner_fixture.add_argument("--fixture", required=True)
+    runner_fixture.add_argument("--evidence-dir", required=True)
+    runner_fixture.add_argument("--isolation", choices=["container", "process"], default="container", help="process does not deny network access")
+    runner_fixture.add_argument("--image", default=IMAGE)
+    runner_fixture.add_argument("--heartbeat-s", type=float, default=None, help="renew more often than the lease asks, to notice a cancellation sooner")
     plan_create = commands.add_parser("execution-plan-create")
     plan_create.add_argument("--project", required=True)
     plan_create.add_argument("--file", required=True)
@@ -65,19 +73,28 @@ def main(argv=None):
     execution_start.add_argument("--idempotency-key", required=True)
     execution_cancel = commands.add_parser("execution-cancel")
     execution_cancel.add_argument("id")
-    for command in (discover, evaluate, result, investigation, inv_create, inv_update, traces, trace, execution, execution_import, runner_capabilities, plan_create, plan_get, execution_start, execution_cancel):
+    for command in (discover, evaluate, result, investigation, inv_create, inv_update, traces, trace, execution, execution_import, runner_capabilities, runner_fixture, plan_create, plan_get, execution_start, execution_cancel):
         command.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
-    credential_name = "EVALOPS_RUNNER_KEY" if args.command == "runner-capabilities" else "EVALOPS_API_KEY"
+    is_runner = args.command in {"runner-capabilities", "runner-fixture"}
+    credential_name = "EVALOPS_RUNNER_KEY" if is_runner else "EVALOPS_API_KEY"
     key = os.environ.get(credential_name)
     if not key:
         print(f"{credential_name} is required", file=sys.stderr)
         return 2
     api_url = os.environ.get("EVALOPS_API_URL", "http://localhost:8000/v1")
-    client = RunnerClient(runner_key=key, api_url=api_url) if args.command == "runner-capabilities" else Client(api_key=key, api_url=api_url)
+    client = RunnerClient(runner_key=key, api_url=api_url) if is_runner else Client(api_key=key, api_url=api_url)
     try:
         if args.command == "runner-capabilities":
             output = client.capabilities(args.id)
+        elif args.command == "runner-fixture":
+            try:
+                result = run_fixture(client, args.id, args.fixture, args.evidence_dir, isolation=args.isolation, image=args.image, heartbeat_s=args.heartbeat_s)
+            except (OSError, ValueError, RuntimeError) as error:
+                print(error, file=sys.stderr)
+                return 2
+            print(json.dumps(result or {"lease": None}, ensure_ascii=False))
+            return 0 if result is None or (result["accepted"] and result["status"] == "succeeded") else 1
         elif args.command == "discover":
             output = client.discover(args.project)
         elif args.command == "evaluate":
