@@ -11,7 +11,7 @@ anyio==4.16.0
     #   httpx
     #   starlette
     #   watchfiles
-argon2-cffi==23.1.0
+argon2-cffi==25.1.0
     # via evalops-api (pyproject.toml)
 argon2-cffi-bindings==26.1.0
     # via argon2-cffi
@@ -76,6 +76,7 @@ packaging==26.3
 pluggy==1.7.0
     # via
     #   pytest
+    #   pytest-cov
     #   pytest-xdist
 psycopg==3.3.8
     # via evalops-api (pyproject.toml)
@@ -100,7 +101,7 @@ pytest==9.2.0
     #   evalops-api (pyproject.toml)
     #   pytest-cov
     #   pytest-xdist
-pytest-cov==5.0.0
+pytest-cov==7.1.0
     # via evalops-api (pyproject.toml)
 pytest-xdist==3.9.0
     # via evalops-api (pyproject.toml)
