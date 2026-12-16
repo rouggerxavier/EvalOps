@@ -145,7 +145,7 @@ test("a failed regression import or comparison keeps the selections", async ({ p
   await expect(candidate).toHaveValue(chosen);
 });
 
-test("a failed classification import keeps the text and the model", async ({ page, context, baseURL }) => {
+test("a failed classification import keeps the text and the selections", async ({ page, context, baseURL }) => {
   const { base, stamp } = await openWorkspace(context, baseURL);
   const slug = page.getByLabel("Dataset (slug)");
   const labels = page.getByLabel("Classes ordenadas JSON");
@@ -179,6 +179,18 @@ test("a failed classification import keeps the text and the model", async ({ pag
   await labels.fill('["no","yes"]');
   await submit.click();
   await expect(page).toHaveURL(/\/evaluations\/tasks\/evaluation_/);
+
+  await page.goto(`${base}/evaluations/tasks/classification`);
+  const snapshot = page.getByLabel("Snapshot de classificação");
+  await formReady(snapshot);
+  await snapshot.selectOption({ index: 1 });
+  await model.selectOption({ index: 1 });
+  const snapshotId = await snapshot.inputValue();
+  await page.getByLabel("Dados de classificação JSON").fill(content.replaceAll("s1", "fora-do-snapshot"));
+  await submit.click();
+  await expect(failure(page)).toBeVisible();
+  await expect(snapshot).toHaveValue(snapshotId);
+  await expect(model).not.toHaveValue("");
 });
 
 test("failed runner forms keep the text, and a registered runner leaves an empty form", async ({ page, context, baseURL }) => {
