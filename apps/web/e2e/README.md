@@ -67,3 +67,17 @@ E2E_INVITATIONS=1 E2E_BASE_URL=http://127.0.0.1:13145 npm run test:e2e -- e2e/in
 A suíte cobre owner/member/viewer, confirmações por teclado em 375/1280 px,
 conflito controlado, expiração e segredo no fragmento. Ela verifica o contrato web;
 a prova integrada com backend real e mailbox fake continua sendo um gate separado.
+
+Retenção de traces: API, banco e limpeza reais, só com dados sintéticos. Exige um PostgreSQL 16
+descartável em `127.0.0.1:15636/offline_test`. Em três terminais, o primeiro em `apps/api` e os
+outros em `apps/web`:
+
+```sh
+E2E_RETENTION=1 EVALOPS_OFFLINE_TEST_DATABASE_URL=postgresql+psycopg://offline_test:offline_test@127.0.0.1:15636/offline_test python tests/retention_e2e_server.py
+EVALOPS_API_BASE_URL=http://127.0.0.1:18148/v1 npm run dev -- --port 13148
+E2E_RETENTION=1 E2E_BASE_URL=http://127.0.0.1:13148 npm run test:e2e -- e2e/trace-retention.spec.ts
+```
+
+Cobre, em 375/1280 px, prévia, confirmação por teclado, conflito entre owners, limpeza, aumento
+e desativação do prazo, e a ausência do card para quem não é owner. `E2E_RETENTION_ARTIFACTS`
+indica uma pasta para as capturas.
