@@ -185,7 +185,7 @@ export default async function PromptsPage({ params, searchParams }: Props) {
                 {selectedVersions.length > 0 && (
                   canWrite ? <details className="ops-create ops-create--version" id="prompt-version">
                     <summary className="btn btn--sm"><GitBranch size={12} /> Nova versão</summary>
-                    <ActionForm action={createPromptVersionAction} className="ops-form">
+                    <ActionForm key={selected.id} action={createPromptVersionAction} className="ops-form">
                       <input type="hidden" name="org" value={org} />
                       <input type="hidden" name="project" value={project} />
                       <input type="hidden" name="prompt_id" value={selected.id} />

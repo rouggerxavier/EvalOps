@@ -181,7 +181,7 @@ export default async function RubricsPage({ params, searchParams }: Props) {
                 </div>
                 {canWrite ? <details className="ops-create ops-create--version">
                   <summary className="btn btn--sm">Salvar nova versão</summary>
-                  <ActionForm action={createRubricVersionAction} className="ops-form">
+                  <ActionForm key={selected.id} action={createRubricVersionAction} className="ops-form">
                     <input type="hidden" name="org" value={org} />
                     <input type="hidden" name="project" value={project} />
                     <input type="hidden" name="rubric_id" value={selected.id} />

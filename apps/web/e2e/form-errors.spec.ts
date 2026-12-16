@@ -255,6 +255,17 @@ test("a failed prompt save keeps the text, and a saved prompt clears the error",
   await expect(page.getByRole("heading", { name: "Versão atual: v2" })).toBeVisible();
   await expect(version.getByLabel("Template")).toHaveValue("Resuma em duas frases.");
   await expect(failure(page)).toHaveCount(0);
+
+  // The kept text belongs to this prompt: it must not follow the person to another one.
+  await version.locator("summary").click();
+  await version.getByLabel("Template").fill("Texto que não foi salvo.");
+  await version.getByLabel("Metadata JSON").fill("{");
+  await version.getByRole("button", { name: "Publicar versão" }).click();
+  await expect(failure(page)).toBeVisible();
+  await page.getByLabel("Lista de prompts").getByRole("link").and(page.locator(":not([aria-current])")).click();
+  await expect(page.getByRole("heading", { name: "Versão atual: v1" })).toBeVisible();
+  await expect(version.getByLabel("Template")).toHaveValue("Resuma o texto em uma frase.");
+  await expect(failure(page)).toHaveCount(0);
 });
 
 test("a failed rubric save keeps the YAML, on the rubrics page and in the evaluations dialogs", async ({ page, context, baseURL }) => {
@@ -284,6 +295,21 @@ test("a failed rubric save keeps the YAML, on the rubrics page and in the evalua
   await page.goto(`${base}/evaluations?modal=create`);
   await failThenSave("YAML da rubrica", "Criar rubrica", yaml("outra", 100));
   await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // The kept YAML belongs to the first rubric: it must not follow the person to the other one.
+  await page.goto(`${base}/rubrics`);
+  const source = page.locator("textarea[name=yaml_source]").last();
+  await hydrated(source);
+  await page.getByText("Salvar nova versão", { exact: true }).click();
+  await source.fill(broken);
+  await page.getByRole("button", { name: "Criar versão", exact: true }).click();
+  await expect(failure(page)).toBeVisible();
+  const other = page.getByLabel("Lista de rubricas").getByRole("link").and(page.locator(":not([aria-current])"));
+  const name = /tamanho/.test(await other.innerText()) ? "tamanho" : "outra";
+  await other.click();
+  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  await expect(source).toHaveValue(new RegExp(`^slug: ${name}`));
+  await expect(failure(page)).toHaveCount(0);
 });
 
 test("a refused recovery request keeps the email", async ({ page }) => {
