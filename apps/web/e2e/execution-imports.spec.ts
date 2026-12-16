@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { formReady } from "./form";
 const API = process.env.E2E_API_BASE_URL ?? "http://127.0.0.1:18007/v1";
 for (const width of [1280, 375]) {
   test(`external capture remains declared evidence at ${width}px`, async ({ page, context, request, baseURL }) => {
@@ -28,6 +29,7 @@ for (const width of [1280, 375]) {
     await context.addCookies([{ name: "evalops_session", value: session.token, url: baseURL!, httpOnly: true, sameSite: "Lax" }]);
     const base = `/o/${session.workspace.org_slug}/p/${session.workspace.project_slug}/evaluations/executions`;
     await page.goto(base);
+    await formReady(page.getByLabel("Arquivo de captura JSON"));
     await page.getByLabel("Arquivo de captura JSON").setInputFiles({ name: "capture.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(payload)) });
     await page.getByRole("button", { name: "Importar evidência de harness" }).click();
     await expect(page.getByRole("heading", { name: "Captura externa de execução", exact: true })).toBeVisible();

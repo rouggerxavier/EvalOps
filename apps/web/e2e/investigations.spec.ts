@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { formReady } from "./form";
 
 const API = process.env.E2E_API_BASE_URL ?? "http://127.0.0.1:18007/v1";
 for (const width of [1280, 375]) {
@@ -47,6 +48,7 @@ for (const width of [1280, 375]) {
     await page.getByRole("button", { name: "Salvar revisão do caso" }).click();
     await expect(page.getByRole("cell", { name: "Revisada por humano", exact: true })).toBeVisible();
     await page.goto(`${base}/evaluations/investigations`);
+    await formReady(page.getByLabel("Título", { exact: true }));
     await page.getByLabel("Título", { exact: true }).fill("Offline investigation");
     await page.getByLabel("Evidências (tipo:ID, uma por linha)").fill(`trace:${trace}`);
     await page.getByLabel("Próximos passos (um por linha)").fill("Review curated case");

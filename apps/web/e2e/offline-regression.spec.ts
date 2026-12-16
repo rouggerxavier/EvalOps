@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { formReady } from "./form";
 
 const API = process.env.E2E_API_BASE_URL ?? "http://127.0.0.1:18006/v1";
 
@@ -22,6 +23,7 @@ for (const width of [1280, 375]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: "Regressão offline", exact: true })).toBeVisible();
     const slug = page.getByLabel("Dataset (slug)");
+    await formReady(slug);
     await slug.fill("invalid slug");
     expect(await slug.evaluate(input => (input as HTMLInputElement).validity.patternMismatch)).toBeTruthy();
     await slug.fill(`prices-${stamp}`);
@@ -49,6 +51,7 @@ for (const width of [1280, 375]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     await page.goto(path);
     await expect(page.getByRole("link", { name: id, exact: true })).toBeVisible();
+    await formReady(page.getByLabel("Snapshot existente"));
     await page.getByLabel("Snapshot existente").selectOption({ index: 1 });
     await page.getByLabel("Modelo", { exact: true }).fill("linear");
     await page.getByLabel("Versão declarada").fill("v2");
@@ -59,6 +62,7 @@ for (const width of [1280, 375]) {
     const candidateId = page.url().split("/").pop()!;
     expect(candidateId).not.toBe(id);
     await page.goto(path);
+    await formReady(page.getByRole("combobox", { name: "Baseline", exact: true }));
     await page.getByRole("combobox", { name: "Baseline", exact: true }).selectOption(id);
     await page.getByRole("combobox", { name: "Candidato", exact: true }).selectOption(candidateId);
     await page.getByRole("button", { name: "Comparar avaliações" }).click();
