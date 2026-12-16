@@ -37,6 +37,10 @@ O pedido responde 409 e não altera nada enquanto houver:
 | `executions_uncertain` | Execução `uncertain` com gasto desconhecido. Um owner [concilia a execução](runner-leases.md#conciliação-pelo-owner) |
 | `writes_in_flight` | Outra transação grava no projeto agora, como um experimento rodando. O pedido espera até 5 s por vez e desiste. Tente de novo; sob ingestão contínua, revogue as chaves ou pause os clientes antes |
 
+Uma execução que terminou com outro status e custo desconhecido não impede o pedido,
+porque não há como conciliá-la. A reserva dela continua `unknown` depois da exclusão e
+segue retida no orçamento de execução da organização naquele mês.
+
 Avaliações, amostragem e replays não impedem o pedido. O trace em uso é pulado, e a
 exclusão volta a ele quando o worker terminar. Nenhuma avaliação e nenhum replay novo
 chama provedor depois do aceite.
@@ -47,6 +51,10 @@ O worker avança as exclusões aceitas a cada minuto, por até 200 s por vez
 (`run_deletions_job`). Cada lote tem seu commit, e cada passo procura o que ainda
 resta. Uma queda perde só o lote atual, e a execução seguinte continua. Um advisory lock impede
 dois workers na mesma exclusão.
+
+Um disparo que esperou mais de um minuto na fila desiste, para não acumular atrás de uma
+exclusão longa. Com a fila do worker sempre atrasada, a exclusão só avança na manutenção
+diária ou por `python -m app.maintenance.cleanup --target deletions`.
 
 Antes de apagar a primeira linha, o worker confere de novo se quem pediu ainda é
 owner. Se não for, a exclusão é cancelada (`authority_lost`), nada é apagado e o

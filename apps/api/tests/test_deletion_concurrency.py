@@ -12,6 +12,7 @@ from app import models as m
 from app.api import routes_phase5
 from app.domain.evaluators.base import EvaluatorResult
 from app.domain.services import deletion_service as deletion, eval_service
+from app.domain.tasks import execution_budget
 from app.ownership import load_project
 from app.workers.evaluation_worker import _evaluate
 from deletion_helpers import KEYS, MAR, accept, fill_everything, request, work
@@ -80,6 +81,70 @@ def test_write_that_reaches_the_database_during_the_acceptance_is_refused(env, m
         with pytest.raises(HTTPException) as refused:
             writing.result(WAIT)
     assert refused.value.status_code == 404
+
+
+def reconcile(env, execution):
+    return env.client.post(f"/v1/executions/{execution}/reconciliation", headers={**headers(), "Idempotency-Key": "race"},
+                           json={"amount_usd": "0.25", "reason": "Checked the invoice"})
+
+
+def test_acceptance_waits_for_a_reconciliation_and_its_record_stays(env, monkeypatch):
+    with env.factory() as db:
+        db.add(m.Execution(id="p1-odd", project_id="p1", environment="dev", origin="controlled_runner", mode="fixture", status="uncertain",
+                           manifest_hash="h", manifest_content="", access_label={}, created_by="owner"))
+        db.flush()
+        db.add(m.ExecutionReservation(execution_id="p1-odd", project_id="p1", organization_id="org", period="2026-03", reserved_units=10,
+                                      slots=1, active=True, state="unknown"))
+        for account in (db.get(m.ProjectExecutionAccount, ("p1", "2026-03")), db.get(m.OrganizationExecutionAccount, ("org", "2026-03"))):
+            account.reserved_units += 10
+        db.commit()
+    assert request(env).json()["detail"]["pending"] == [{"code": "executions_uncertain", "count": 1}]
+    entered, release = Event(), Event()
+    original = execution_budget.settle
+
+    def pause(*args, **kwargs):  # the reconciliation holds its locks and has not committed
+        original(*args, **kwargs)
+        entered.set()
+        assert release.wait(WAIT)
+
+    monkeypatch.setattr(execution_budget, "settle", pause)
+    with ThreadPoolExecutor() as pool:
+        try:
+            reconciling = pool.submit(reconcile, env, "p1-odd")
+            assert entered.wait(WAIT)
+            accepting = pool.submit(request, env)
+            wait_until_blocked(env, accepting)
+        finally:
+            release.set()
+        assert reconciling.result(WAIT).status_code == 201
+        assert accepting.result(WAIT).status_code == 202
+    assert list(work(env).values()) == ["completed"]
+    with env.factory() as db:
+        row = db.query(m.ExecutionReconciliation).filter_by(execution_id="p1-odd").one()
+        assert (row.amount_units, row.reason, row.created_by) == (25_000_000, "Checked the invoice", "owner")
+        assert db.get(m.ExecutionReservation, "p1-odd").state == "settled"
+
+
+def test_reconciliation_that_arrives_during_the_acceptance_finds_nothing(env, monkeypatch):
+    entered, release = Event(), Event()
+    original = deletion.record_audit
+
+    def pause(*args, **kwargs):
+        entered.set()
+        assert release.wait(WAIT)
+        original(*args, **kwargs)
+
+    monkeypatch.setattr(deletion, "record_audit", pause)
+    with ThreadPoolExecutor() as pool:
+        try:
+            accepting = pool.submit(request, env)
+            assert entered.wait(WAIT)
+            reconciling = pool.submit(reconcile, env, "p1-exec")
+            wait_until_blocked(env, reconciling)
+        finally:
+            release.set()
+        assert accepting.result(WAIT).status_code == 202
+        assert reconciling.result(WAIT).status_code == 404
 
 
 def test_evaluation_in_flight_finishes_first_and_its_cost_is_kept(env, monkeypatch):
