@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { useState } from "react";
+import { StartLink } from "./StartLink";
 
 type FeatureStep = {
   title: string;
@@ -127,9 +128,7 @@ function previewForStep(stepIndex: number, notes: string[]) {
         </div>
       ))}
       <div className="evo-check-actions">
-        <Link className="mk-btn mk-btn--secondary" href="/register">
-          Abrir dashboard
-        </Link>
+        <StartLink className="mk-btn mk-btn--secondary" label="Abrir dashboard" />
       </div>
     </div>
   );
@@ -232,9 +231,7 @@ export function EvalOpsFeatureStepper() {
             Anterior
           </button>
           {isLastStep ? (
-            <Link className="mk-btn mk-btn--primary" href="/register">
-              Abrir dashboard
-            </Link>
+            <StartLink className="mk-btn mk-btn--primary" label="Abrir dashboard" />
           ) : (
             <button
               type="button"
