@@ -290,7 +290,7 @@ def list_datasets(
     _project_or_404(project_id, user.id, db)
     rows = db.query(Dataset).filter(Dataset.project_id == project_id).order_by(Dataset.created_at.desc()).all()
     from app.domain.tasks.service import serialize
-    return {"data": [serialize(row) if row.task_type != "text" else DatasetOut.model_validate(row).model_dump() for row in rows]}
+    return {"data": [{**serialize(row), "source": row.source} if row.task_type != "text" else DatasetOut.model_validate(row).model_dump() for row in rows]}
 
 
 def create_dataset(
@@ -453,6 +453,8 @@ def create_experiment(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="not_found")
     if dataset.project_id != project_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="forbidden")
+    if dataset.task_type != "text":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="experiment_requires_text_dataset")
     variants_dump = [variant.model_dump() for variant in payload.variants]
     try:
         validate_variants(variants_dump, payload.baseline_variant)

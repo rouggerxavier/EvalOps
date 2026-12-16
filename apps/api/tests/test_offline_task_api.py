@@ -417,5 +417,19 @@ def test_dataset_list_names_every_task_type():
     post(f"/projects/{project}/datasets", classification, headers)
     rows = client.get(f"/v1/projects/{project}/datasets", headers=headers).json()["data"]
     assert {row["slug"]: row.get("task_type") for row in rows} == {"prices": "regression", "labels": "classification"}
+    assert {row["source"] for row in rows} == {"manual"}
     invalid = client.post(f"/v1/projects/{project}/datasets", headers=headers, json={**classification, "items": "secret"})
     assert invalid.status_code == 422 and invalid.json() == {"detail": "invalid_task_payload"}
+
+
+def test_conversation_experiment_rejects_structured_dataset():
+    from test_phase5_prompts_datasets_experiments import _keyword_rubric_yaml
+    headers, project, _ = bootstrap()
+    dataset = post(f"/projects/{project}/datasets", {"slug": "labels", "task_type": "classification", "task_schema": {"task_type": "classification", "label_set": ["no", "yes"], "positive_label": "yes"},
+        "access": {"environment": "dev"}, "items": [{"sample_id": "s1", "input": {}, "expected_output": {"label": "yes"}}]}, headers)
+    rubric = client.post(f"/v1/projects/{project}/rubrics", headers=headers, json={"yaml_source": _keyword_rubric_yaml()})
+    assert rubric.status_code == 201, rubric.text
+    response = client.post(f"/v1/projects/{project}/experiments", headers=headers, json={"name": "Wrong data", "dataset_id": dataset["id"], "rubric_id": rubric.json()["rubric"]["id"],
+        "variants": [{"name": "control", "model": "openai/gpt-4o-mini", "params": {}}], "baseline_variant": "control"})
+    assert response.status_code == 409, response.text
+    assert response.json() == {"detail": "experiment_requires_text_dataset"}

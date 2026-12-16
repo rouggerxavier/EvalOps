@@ -17,8 +17,8 @@ export default async function TasksPage({ params }: { params: Promise<{ org: str
   const response = await taskRead<{ data: TaskEvaluation[] }>(`/projects/${resolved.project_id}/task-evaluations${activeEnvironment ? `?environment=${activeEnvironment}` : ""}`);
   const datasets = await taskRead<{ data: { id: string; slug: string; task_type?: string }[] }>(`/projects/${resolved.project_id}/datasets`);
   const snapshotGroups = await Promise.all(datasets.data.filter(row => row.task_type === "regression").map(async dataset => {
-    const result = await taskRead<{ data: { id: string; item_count: number }[] }>(`/datasets/${dataset.id}/snapshots`);
-    return result.data.map(row => ({ id: row.id, label: `${dataset.slug} · ${row.item_count} amostras · ${row.id}` }));
+    const result = await taskRead<{ data: { id: string; item_count: number; access_label: { allowed_environments: string[] } }[] }>(`/datasets/${dataset.id}/snapshots`);
+    return result.data.filter(row => row.access_label.allowed_environments.includes(environment)).map(row => ({ id: row.id, label: `${dataset.slug} · ${row.item_count} amostras · ${row.id}` }));
   }));
   const modelResponse = await taskRead<{ data: { id: string; name: string; version_ref: string; task_type: string }[] }>(`/projects/${resolved.project_id}/model-versions`);
   const base = `/o/${org}/p/${project}/evaluations`;

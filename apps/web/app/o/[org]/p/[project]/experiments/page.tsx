@@ -13,6 +13,7 @@ import {
   resolveProject,
 } from "@/lib/api";
 import type { Experiment, ExperimentRun } from "@/lib/types";
+import { isText } from "@/lib/datasets";
 import { safeErrorMessage } from "@/lib/safe-error";
 
 type Props = {
@@ -273,6 +274,7 @@ export default async function ExperimentosPage({ params, searchParams }: Props) 
   const experiments = experimentsRes.data;
   const historyExperiment = experiments.find((exp) => exp.id === qp.experiment_id);
   const experimentForRun = experiments.find((experiment) => experiment.id === qp.experiment_id);
+  const textDatasets = datasetsRes.data.filter(isText);
   const datasetName = new Map(datasetsRes.data.map((dataset) => [dataset.id, dataset.slug]));
   const rubricName = new Map(rubricsRes.data.map((rubric) => [rubric.id, rubric.slug]));
   return (
@@ -286,7 +288,7 @@ export default async function ExperimentosPage({ params, searchParams }: Props) 
         </div>
         {canWrite ? <details className="ops-inline">
           <summary className="btn btn--primary">Novo experimento</summary>
-          {datasetsRes.data.length > 0 && rubricsRes.data.length > 0 ? (
+          {textDatasets.length > 0 && rubricsRes.data.length > 0 ? (
             <form action={createExperimentAction} className="card ops-form">
               <input type="hidden" name="org" value={org} />
               <input type="hidden" name="project" value={project} />
@@ -297,8 +299,8 @@ export default async function ExperimentosPage({ params, searchParams }: Props) 
               </label>
               <label className="ops-form__field">
                 <span>Dataset</span>
-                <select name="dataset_id" defaultValue={datasetsRes.data[0]?.id} required>
-                  {datasetsRes.data.map((dataset) => <option key={dataset.id} value={dataset.id}>{dataset.slug}</option>)}
+                <select name="dataset_id" defaultValue={textDatasets[0]?.id} required>
+                  {textDatasets.map((dataset) => <option key={dataset.id} value={dataset.id}>{dataset.slug}</option>)}
                 </select>
               </label>
               <label className="ops-form__field">
@@ -336,8 +338,8 @@ export default async function ExperimentosPage({ params, searchParams }: Props) 
             </form>
           ) : (
             <div className="card ops-form">
-              <p className="ops-empty">Crie ao menos um dataset e uma rubrica antes de começar.</p>
-              {datasetsRes.data.length === 0 ? <Link href={`/o/${org}/p/${project}/datasets`}>Criar dataset</Link> : null}
+              <p className="ops-empty">Crie ao menos um dataset de conversas e uma rubrica antes de começar.</p>
+              {textDatasets.length === 0 ? <Link href={`/o/${org}/p/${project}/datasets`}>Criar dataset</Link> : null}
               {rubricsRes.data.length === 0 ? <Link href={`/o/${org}/p/${project}/rubrics`}>Criar rubrica</Link> : null}
             </div>
           )}

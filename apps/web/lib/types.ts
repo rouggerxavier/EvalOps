@@ -226,7 +226,7 @@ export type PromptVersion = {
 
 export type Dataset = {
   task_type?: "text" | "regression" | "classification";
-  task_schema?: { target: { name: string; unit: string } };
+  task_schema?: { target?: { name: string; unit: string } };
   id: string;
   project_id: string;
   slug: string;

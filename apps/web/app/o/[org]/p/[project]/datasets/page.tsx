@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, CircleMinus } from "lucide-react";
 import { AuthRequiredPanel } from "@/components/AuthRequiredPanel";
 import { addDatasetItemAction, buildDatasetFromTracesAction, createDatasetAction } from "@/lib/actions";
 import { getDatasetItems, getDatasets, hasAuthToken, resolveProject } from "@/lib/api";
+import { isText } from "@/lib/datasets";
 import { safeErrorMessage } from "@/lib/safe-error";
 import type { Dataset, DatasetItem } from "@/lib/types";
 import { DatasetItemForm } from "./DatasetItemForm";
@@ -18,10 +19,6 @@ type Props = {
     error?: string;
   }>;
 };
-
-function isText(dataset: Dataset): boolean {
-  return !dataset.task_type || dataset.task_type === "text";
-}
 
 function sourceLabel(source: string): string {
   if (source === "manual") return "manual";
@@ -122,7 +119,7 @@ export default async function DatasetsPage({ params, searchParams }: Props) {
         <div className="page-header__actions ops-actions">
           {canWrite ? <details className="ops-inline">
             <summary className="btn">Construir a partir de traces</summary>
-            {rows.length > 0 ? (
+            {rows.some(({ dataset }) => isText(dataset)) ? (
               <form action={buildDatasetFromTracesAction} className="card ops-form">
                 <input type="hidden" name="org" value={org} />
                 <input type="hidden" name="project" value={project} />
