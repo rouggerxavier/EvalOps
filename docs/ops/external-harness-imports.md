@@ -35,4 +35,4 @@ Write exige read das fontes, escopo write e ambiente compatível da chave. Snaps
 
 Migration 0016 adiciona executions/execution_attempts e guards de imutabilidade SQLite/PostgreSQL. Downgrade exige tabelas vazias; rollback de código preserva evidências. Não apagar capturas para permitir downgrade.
 
-Os controles de execução vieram depois: [policy e registro](runner-policy-registry.md), [planos e ledger](execution-plans-ledger.md), [leases](runner-leases.md) e [runner de fixtures](../runbooks/fixture-runner.md), com provas em PostgreSQL/Redis de interrupção e egress negado. Conciliação e piloto real A/B com tools em fixtures continuam pendentes.
+Os controles de execução vieram depois: [policy e registro](runner-policy-registry.md), [planos e ledger](execution-plans-ledger.md), [leases](runner-leases.md) e [runner de fixtures](../runbooks/fixture-runner.md), com provas em PostgreSQL/Redis de interrupção e egress negado. A [conciliação pelo owner](runner-leases.md#conciliação-pelo-owner) encerra execuções incertas. O piloto real A/B com tools em fixtures continua pendente.

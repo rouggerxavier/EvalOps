@@ -36,6 +36,9 @@ const SAFE_DETAIL_MESSAGES: Record<string, string> = {
   invalid_rubric: "Rubrica inválida. Confira o YAML e tente novamente.",
   sampling_rubric_required: "Informe a rubrica e sua versão juntas.",
   rubric_version_not_found: "Esta versão da rubrica não existe. Confira o número da versão.",
+  execution_lease_may_be_active: "O runner ainda pode estar trabalhando. Tente de novo quando o prazo do lease terminar.",
+  execution_already_settled: "O custo desta execução já foi registrado. Recarregue a página.",
+  execution_not_uncertain: "Só uma execução incerta pode ser conciliada. Recarregue a página.",
 };
 
 export const GENERIC_ERROR = "Algo deu errado. Tente novamente.";

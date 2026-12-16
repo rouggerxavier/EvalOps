@@ -31,7 +31,8 @@ def dispatch_enabled(db, project):
     return bool(policy and policy.content["enabled"] and organization and organization.content["enabled"])
 
 
-def approved(db, actor, project_id, manifest, runner_id):
+def approved(db, actor, project_id, manifest, runner_id, *, running=False):
+    """A lower budget or parallelism limit blocks new work only; every other rule also interrupts a running execution."""
     project = s.project_access(db, actor, project_id, "read")
     if actor.environment and actor.environment != manifest.environment:
         raise HTTPException(404, "not_found")
@@ -56,11 +57,12 @@ def approved(db, actor, project_id, manifest, runner_id):
     if manifest.mode not in {"local_model", "application_adapter", "agent_behavioral"}:
         raise HTTPException(422, "execution_mode_not_dispatchable")
     limits = manifest.limits
-    if (limits.max_cost_usd > policy.max_cost_per_run_usd
+    if not running and (limits.max_cost_usd > policy.max_cost_per_run_usd
             or limits.max_cost_usd > organization_policy.monthly_budget_usd
             or limits.max_parallel > policy.max_parallel
-            or limits.max_parallel > organization_policy.max_parallel
-            or limits.max_parallel > runner.capabilities.get("max_parallel", 1)
+            or limits.max_parallel > organization_policy.max_parallel):
+        raise HTTPException(422, "execution_limit_exceeds_policy")
+    if (limits.max_parallel > runner.capabilities.get("max_parallel", 1)
             or limits.wall_time_s > policy.max_wall_time_s or limits.max_tool_calls > policy.max_tool_calls
             or limits.max_tokens > policy.max_tokens):
         raise HTTPException(422, "execution_limit_exceeds_policy")

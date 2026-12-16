@@ -1011,5 +1011,20 @@ class ExecutionLateReport(Base):
     content_hash: Mapped[str] = mapped_column(String(80))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
+
+class ExecutionReconciliation(Base):
+    """Owner's declaration that closes an unknown charge; the execution, attempt and late reports stay as they were."""
+    __tablename__ = "execution_reconciliations"
+    __table_args__ = (
+        ForeignKeyConstraint(["execution_id", "project_id"], ["executions.id", "executions.project_id"]),
+    )
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    execution_id: Mapped[str] = mapped_column(String(64), unique=True)
+    project_id: Mapped[str] = mapped_column(String(64))
+    amount_units: Mapped[int] = mapped_column(BigInteger)  # 10^-8 USD, as in the ledger
+    reason: Mapped[str] = mapped_column(Text)
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
 from app.domain.tasks.immutability import register as _register_task_immutability
 _register_task_immutability(Base.metadata)

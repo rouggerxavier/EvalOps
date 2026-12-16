@@ -6,6 +6,7 @@ from app import models as m
 from app.api.routes_tasks import task_db, visible_list
 from app.domain.tasks import execution_budget as budget
 from app.domain.tasks import execution_plans as plans
+from app.domain.tasks import runner_leases as leases
 from app.domain.tasks import service as s
 
 router = APIRouter(prefix="/v1")
@@ -71,3 +72,14 @@ def execution_budget(execution_id: str, request: Request, db: Session = Depends(
     return {"execution_id": execution_id, "currency": "USD", **budget.summary(reservation),
             "entries": [{"id": row.id, "kind": row.kind, "amount_usd": format(budget.usd(row.amount_units), "f"), "measurement_source": row.measurement_source,
                          "pricing_version": row.pricing_version} for row in entries]}
+
+
+@router.get("/executions/{execution_id}/reconciliation")
+def get_reconciliation(execution_id: str, request: Request, db: Session = Depends(task_db, scope="function")):
+    row = leases.reconciliation(db, s.authenticate(request, db), execution_id)
+    return {"execution_id": execution_id, "reconciliation": s.serialize(row) if row else None}
+
+
+@router.post("/executions/{execution_id}/reconciliation", status_code=201)
+def reconcile_execution(execution_id: str, payload: leases.Reconciliation, request: Request, db: Session = Depends(task_db, scope="function")):
+    return s.serialize(leases.reconcile(db, s.authenticate(request, db), request, execution_id, payload))

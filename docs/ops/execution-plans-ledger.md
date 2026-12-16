@@ -4,7 +4,7 @@ Esta entrega F4 prepara planos, reserva orçamento e permite cancelar antes do l
 
 ## Autoridade e orçamento
 
-Owner configura budget da organização em `GET/PUT /v1/projects/{project_id}/organization-execution-budget`. O valor é compartilhado entre projetos da organização. PUT exige If-Match; versão 0 significa ausência/configuração desabilitada. Cada alteração cria revisão imutável. Redução abaixo de reserva + gasto conhecido do período é recusada. Desabilitar impede admissões novas sem apagar reservas.
+Owner configura budget da organização em `GET/PUT /v1/projects/{project_id}/organization-execution-budget`. O valor é compartilhado entre projetos da organização. PUT exige If-Match; versão 0 significa ausência/configuração desabilitada. Cada alteração cria revisão imutável. Redução abaixo de reserva + gasto conhecido do período é recusada. Desabilitar impede admissões novas sem apagar reservas. O efeito de cada mudança sobre execuções já iniciadas está em [revalidação](runner-leases.md#revalidação).
 
 Policy do projeto continua owner-only e versionada. Inclui max_cost_per_run_usd, monthly_budget_usd, max_parallel, max_wall_time_s (default 300), max_tool_calls (20) e max_tokens (10000), ambientes/adapters e fixtures_only. Runner declara capacidade max_parallel (default 1). Recibos de policy/registro da versão anterior continuam válidos quando novos campos não são enviados.
 
@@ -36,7 +36,7 @@ USD tem oito casas. Ledger append-only (`amount_units`) e contas de quota guarda
 
 Contas usam período da reserva. Settlement posterior continua nesse período. Slots ativos são somados em todos os períodos; mudar mês não reinicia paralelismo de execução incerta. max_parallel limita slots admitidos, incluindo queued e incerteza sem isolamento; paralelismo interno pesa na reserva.
 
-Gasto unknown mantém hold; slots ficam retidos enquanto não houver ack de isolamento conforme o protocolo de leases. Overspend conhecido fica registrado e impede próxima admissão e claim de trabalho ainda queued pelo saldo; não truncar valor real reportado. Testes de settlement usam fixtures de custo, não chamadas pagas. Conciliação pública ainda não está disponível; não liberar hold incerto manualmente para habilitar retry.
+Gasto unknown mantém hold; slots ficam retidos enquanto não houver ack de isolamento conforme o protocolo de leases. Overspend conhecido fica registrado e impede próxima admissão e claim de trabalho ainda queued pelo saldo; não truncar valor real reportado. Testes de settlement usam fixtures de custo, não chamadas pagas. O owner encerra um gasto desconhecido pela [conciliação](runner-leases.md#conciliação-pelo-owner), declarando o custo real; não edite reservas no banco para habilitar retry.
 
 Identidade original é selada por IDs, scopes, jti/expiry ou key ID e credential_version, sem guardar segredo. Claim (inclusive replay), heartbeat e complete revalidam essa identidade e as autorizações vigentes. Revogação não concede retry nem remove evidência; outro ator autorizado pode consultar/cancelar conforme papel e fontes.
 
