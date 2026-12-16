@@ -170,9 +170,15 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps chromium
-      - name: Verify signup, ingestion, and offline comparison
+      - name: Run browser tests against the quickstart stack
         working-directory: apps/web
-        run: npm run test:e2e -- quickstart.spec.ts offline-regression.spec.ts --workers=1
+        env:
+          E2E_ACCOUNT: "1"
+        run: >-
+          npm run test:e2e -- --workers=1
+          quickstart.spec.ts offline-regression.spec.ts offline-classification.spec.ts
+          execution-imports.spec.ts execution-budget.spec.ts runner-policy.spec.ts
+          investigations.spec.ts quality-gate.spec.ts account.spec.ts
       - name: Print container logs on failure
         if: failure()
         run: docker compose logs --tail=100

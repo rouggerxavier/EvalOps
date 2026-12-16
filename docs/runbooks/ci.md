@@ -11,8 +11,10 @@ read-only repository access and GitHub Actions pinned to full commit SHAs.
   extra uses pytest 8 on Python 3.9. Use an isolated test environment and an
   explicit `--basetemp` for that legacy interpreter.
 - `build-web` installs from the npm lockfile, tests, and builds on Node.js 22.
-- `docker-quickstart` builds the local stack, then verifies browser signup,
-  persisted trace ingestion, and offline comparison against PostgreSQL and Redis.
+- `docker-quickstart` builds the local stack, then runs the browser suites that
+  need only that stack: signup, trace ingestion, offline evaluation, execution
+  imports, budgets, runner policy, investigations, quality gates, and account.
+  Suites that need a fake API or a fake mailbox still run locally.
 
 Review the workflow diff before authorizing runs from external contributors.
 Keep deployment and registry credentials in separately protected jobs
