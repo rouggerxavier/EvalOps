@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
-import { useFormState, useFormStatus } from "react-dom";
+import { useActionState, useEffect, useState } from "react";
+import { useFormStatus } from "react-dom";
 import type { CuratedCase } from "@/lib/investigation-types";
 import { classifyDataset, saveCase } from "./actions";
 function Submit({ ready, label }: { ready: boolean; label: string }) {
@@ -8,7 +8,7 @@ function Submit({ ready, label }: { ready: boolean; label: string }) {
   return <button className="btn btn--primary" disabled={!ready || pending}>{pending ? "Salvando…" : label}</button>;
 }
 export function CaseForm({ org, project, dataset, current, trace, environment }: { org: string; project: string; dataset: string; current?: CuratedCase; trace?: { id: string; input: Record<string, unknown>; output: string }; environment: string }) {
-  const [state, action] = useFormState(saveCase, {});
+  const [state, action] = useActionState(saveCase, {});
   const [operation, setOperation] = useState("");
   useEffect(() => setOperation(crypto.randomUUID()), [current?.revision]);
   return <form action={action} className="ops-form">
@@ -25,7 +25,7 @@ export function CaseForm({ org, project, dataset, current, trace, environment }:
   </form>;
 }
 export function ClassificationForm({ org, project, dataset, trace }: { org: string; project: string; dataset: string; trace?: string }) {
-  const [state, action] = useFormState(classifyDataset, {});
+  const [state, action] = useActionState(classifyDataset, {});
   const [operation, setOperation] = useState("");
   useEffect(() => setOperation(crypto.randomUUID()), []);
   return <form action={action} className="ops-form">

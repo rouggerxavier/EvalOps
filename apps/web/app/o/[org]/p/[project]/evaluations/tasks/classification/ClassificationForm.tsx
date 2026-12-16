@@ -1,13 +1,13 @@
 "use client";
-import { useEffect, useState } from "react";
-import { useFormState, useFormStatus } from "react-dom";
+import { useActionState, useEffect, useState } from "react";
+import { useFormStatus } from "react-dom";
 import { importClassification } from "../actions";
 function Submit({ ready }: { ready: boolean }) {
   const { pending } = useFormStatus();
   return <button className="btn btn--primary" disabled={!ready || pending}>{pending ? "Avaliando…" : "Importar classificação e avaliar"}</button>;
 }
 export function ClassificationForm({ org, project, environment, snapshots, models }: { org: string; project: string; environment: string; snapshots: { id: string; label: string }[]; models: { id: string; name: string; version_ref: string }[] }) {
-  const [state, action] = useFormState(importClassification, {});
+  const [state, action] = useActionState(importClassification, {});
   const [operation, setOperation] = useState("");
   const [content, setContent] = useState('{"items":[],"rows":[]}');
   const [snapshot, setSnapshot] = useState("");

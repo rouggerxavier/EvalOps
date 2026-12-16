@@ -1,8 +1,8 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
-import { useFormState, useFormStatus } from "react-dom";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { useFormStatus } from "react-dom";
 import { EyeOff, Flag, GitCompare, Play, Target } from "lucide-react";
 
 import { Modal } from "@/components/ui/Modal";
@@ -49,7 +49,7 @@ function HideSubmit() {
 }
 
 function HideTraceConfirmation({ org, project, traceId, environment, onClose }: Pick<Props, "org" | "project" | "traceId" | "environment"> & { onClose: () => void }) {
-  const [state, action] = useFormState(hideTraceAction, { error: null });
+  const [state, action] = useActionState(hideTraceAction, { error: null });
   const content = useRef<HTMLFormElement>(null);
   useEffect(() => {
     const dialog = content.current?.closest<HTMLElement>('[role="dialog"]');
