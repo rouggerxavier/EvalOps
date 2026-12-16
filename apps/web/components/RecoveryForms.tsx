@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useFormState, useFormStatus } from "react-dom";
+import { useActionState, useEffect, useRef, useState, type FormEvent } from "react";
+import { useFormStatus } from "react-dom";
 import { forgotPasswordAction, resetPasswordAction, type RecoveryState } from "@/lib/recovery-actions";
 import { takeRecoveryFragment } from "@/lib/recovery-fragment";
 
@@ -23,7 +23,7 @@ function RecoverySubmit() {
 }
 
 export function ForgotPasswordForm() {
-  const [state, action] = useFormState(forgotPasswordAction, {});
+  const [state, action] = useActionState(forgotPasswordAction, {});
   return <>
     <p id="recovery-description">Informe o email da sua conta para receber um link de recuperação.</p>
     {state.sent ? <p role="status">Se existir uma conta com senha para este email, você receberá um link. Confira também a pasta de spam.</p> : null}

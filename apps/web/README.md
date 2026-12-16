@@ -1,6 +1,6 @@
 # EvalOps Web Dashboard
 
-Next.js 15 dashboard for EvalOps Studio.
+Next.js 16 dashboard for EvalOps Studio.
 
 ## Run locally
 

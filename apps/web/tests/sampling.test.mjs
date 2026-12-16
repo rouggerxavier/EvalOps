@@ -100,7 +100,7 @@ test("uncertain retry displays possible cost and an explicit unchecked required 
   const html = render({ ...data, jobs: [job] });
   assert.match(html, /Resultado incerto/);
   assert.match(html, /Repetir pode gerar nova cobrança/);
-  assert.match(html, /name="confirm_possible_charge"[^>]*required=""/);
+  assert.match(html, /<input(?=[^>]*name="confirm_possible_charge")[^>]*required=""/);
   assert.doesNotMatch(html, /checked=""/);
   assert.match(html, /href="\/o\/org\/p\/project\/traces\/trc_1\?tab=evaluations"/);
   assert.match(html, /atendimento/);

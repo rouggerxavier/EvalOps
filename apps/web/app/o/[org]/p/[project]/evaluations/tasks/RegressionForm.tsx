@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useFormState, useFormStatus } from "react-dom";
+import { useActionState, useEffect, useState } from "react";
+import { useFormStatus } from "react-dom";
 import { importRegression } from "./actions";
 
 type Row = { sample_id: string; expected: string; predicted: string; input: string };
@@ -11,7 +11,7 @@ function Submit({ disabled }: { disabled: boolean }) {
 }
 
 export function RegressionForm({ org, project, environment, snapshots, models }: { org: string; project: string; environment: string; snapshots: { id: string; label: string }[]; models: { id: string; name: string; version_ref: string }[] }) {
-  const [state, action] = useFormState(importRegression, {});
+  const [state, action] = useActionState(importRegression, {});
   const [operation, setOperation] = useState("");
   const [rows, setRows] = useState<Row[]>([{ sample_id: "", expected: "", predicted: "", input: "{}" }]);
   const [snapshotId, setSnapshotId] = useState("");

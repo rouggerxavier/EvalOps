@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
-import { useFormState, useFormStatus } from "react-dom";
+import { useActionState, useEffect, useState } from "react";
+import { useFormStatus } from "react-dom";
 import type { Investigation } from "@/lib/investigation-types";
 import { saveInvestigation } from "./actions";
 function Submit({ ready }: { ready: boolean }) {
@@ -8,7 +8,7 @@ function Submit({ ready }: { ready: boolean }) {
   return <button className="btn btn--primary" disabled={!ready || pending}>{pending ? "Salvando…" : "Salvar investigação"}</button>;
 }
 export function InvestigationForm({ org, project, current, environment = "dev" }: { org: string; project: string; current?: Investigation; environment?: string }) {
-  const [state, action] = useFormState(saveInvestigation, {});
+  const [state, action] = useActionState(saveInvestigation, {});
   const [operation, setOperation] = useState("");
   useEffect(() => setOperation(crypto.randomUUID()), [current?.revision]);
   return <form action={action} className="ops-form">
