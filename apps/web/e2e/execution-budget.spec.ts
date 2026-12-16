@@ -2,8 +2,8 @@ import { test, expect } from "@playwright/test";
 import { formReady } from "./form";
 const API = process.env.E2E_API_BASE_URL ?? "http://127.0.0.1:18007/v1";
 for (const width of [1280, 375]) {
-  test(`sealed plan admission and cancellation at ${width}px`, async ({ page, context, request, baseURL }) => {
-    test.setTimeout(120_000);
+  test(`sealed plan admission, cancellation and reconciliation at ${width}px`, async ({ page, context, request, baseURL }) => {
+    test.setTimeout(180_000);
     await page.setViewportSize({ width, height: 900 });
     const stamp = `${Date.now()}-${width}`;
     const registration = await request.post(`${API}/auth/register`, { data: { email: `budget-${stamp}@example.test`, name: "Budget owner", password: "Offline-test-123!", org_name: `Budget ${stamp}`, project_name: "Admission" } });
@@ -56,5 +56,70 @@ for (const width of [1280, 375]) {
     expect(budget.entries.filter((entry: { kind: string }) => entry.kind === "release")).toHaveLength(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     await page.screenshot({ path: `/tmp/evalops-f4-ledger-${width}.png`, fullPage: true });
+
+    // The only slot and the whole budget are taken by each run below, so the next one starts only if the last was released.
+    const heading = (name: string) => page.getByRole("heading", { name, exact: true });
+    const section = page.locator("section").filter({ has: heading("Conciliação") });
+    const credential = await post(`/runners/${runner.id}/credentials`, { expires_at: new Date(Date.now() + 3_600_000).toISOString() });
+    async function lease() {
+      const admitted = await post(`/projects/${project}/executions`, { plan_id: planId });
+      const claimed = await request.post(`${API}/runners/${runner.id}/leases`, { headers: { "X-EvalOps-Runner-Key": credential.key, "Idempotency-Key": admitted.id } });
+      const granted = (await claimed.json()).lease;
+      expect(granted.execution_id).toBe(admitted.id);
+      return granted;
+    }
+    async function uncertain() {
+      const run = await lease();
+      const report = await request.post(`${API}/executions/${run.execution_id}/attempts/${run.attempt_id}/complete`, {
+        headers: { "X-EvalOps-Runner-Key": credential.key, "X-EvalOps-Lease-Token": run.lease_token },
+        data: { status: "uncertain", exit_reason: "fixture", capture_status: "uncertain", cost: { state: "unknown" } } });
+      expect(report.ok(), await report.text()).toBeTruthy();
+      await page.goto(`${base}/executions/${run.execution_id}`);
+      await expect(heading("Incerta")).toBeVisible();
+      await formReady(section.getByLabel("Custo real em USD"));
+      return run.execution_id as string;
+    }
+    async function declare() {
+      // Ambiguous in Portuguese: the browser refuses it before anything is sent.
+      await section.getByLabel("Custo real em USD").fill("1.250");
+      expect(await section.getByLabel("Custo real em USD").evaluate((input: HTMLInputElement) => input.validity.patternMismatch)).toBe(true);
+      await section.getByRole("checkbox").check();
+      await section.getByLabel("Custo real em USD").fill("0,00");
+      await expect(section.getByRole("checkbox")).not.toBeChecked();  // it confirmed the previous amount
+      await section.getByLabel("Motivo").fill("Nada foi cobrado pelo provider");
+      await section.getByLabel("Confirmo USD 0.00 como custo real", { exact: false }).check();
+      await section.getByRole("button", { name: "Registrar custo e encerrar" }).click();
+    }
+
+    await uncertain();
+    await section.screenshot({ path: `/tmp/evalops-reconciliation-form-${width}.png` });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    await declare();
+    await expect(section.getByText("0.00000000 (declarado)")).toBeVisible();
+    await expect(section.getByText("Nada foi cobrado pelo provider")).toBeVisible();
+    await expect(section.getByRole("button")).toHaveCount(0);
+    await expect(heading("Incerta")).toBeVisible();
+    await expect(page.getByRole("note")).toContainText("foi registrado e a reserva foi liberada");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    await section.screenshot({ path: `/tmp/evalops-reconciliation-done-${width}.png` });
+
+    // Another tab was faster: the refusal is explained and what was typed stays.
+    const stale = await uncertain();
+    await post(`/executions/${stale}/reconciliation`, { amount_usd: "0", reason: "Outra aba" });
+    await declare();
+    await expect(section.getByRole("alert")).toContainText("já foi registrado");
+    await expect(section.getByLabel("Motivo")).toHaveValue("Nada foi cobrado pelo provider");
+    await section.getByLabel("Motivo").fill("Nada foi cobrado");
+    await expect(section.getByRole("checkbox")).not.toBeChecked();  // a refusal asks for a new confirmation
+    await page.reload();
+    await expect(section.getByText("Outra aba")).toBeVisible();
+
+    // The server closed the lease, but its worker may not know yet.
+    const lost = await lease();
+    await post(`/runners/${runner.id}/credentials/${credential.id}/revoke`, {});
+    await page.goto(`${base}/executions/${lost.execution_id}`);
+    await expect(heading("Incerta")).toBeVisible();
+    await expect(section).toContainText("O runner ainda pode estar trabalhando");
+    await expect(section.getByRole("button")).toHaveCount(0);
   });
 }
