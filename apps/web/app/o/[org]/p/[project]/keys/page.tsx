@@ -9,16 +9,10 @@ import { CreateKeyForm } from "./CreateKeyForm";
 
 type Props = {
   params: Promise<{ org: string; project: string }>;
-  searchParams: Promise<{
-    revoked?: string;
-    deleted?: string;
-    error?: string;
-  }>;
 };
 
-export default async function KeysPage({ params, searchParams }: Props) {
+export default async function KeysPage({ params }: Props) {
   const { org, project } = await params;
-  const qp = await searchParams;
 
   if (!(await hasAuthToken())) return <AuthRequiredPanel layout="main" />;
 
@@ -44,10 +38,6 @@ export default async function KeysPage({ params, searchParams }: Props) {
           </p>
         </div>
       </header>
-
-      {qp.error ? <p className="ops-note" role="alert">{safeErrorMessage(qp.error, "Falha ao executar ação.")}</p> : null}
-      {qp.revoked ? <p className="ops-note" role="status">Chave revogada.</p> : null}
-      {qp.deleted ? <p className="ops-note" role="status">Chave excluída.</p> : null}
 
       <CreateKeyForm org={org} project={project} projectId={resolved.project_id} />
 

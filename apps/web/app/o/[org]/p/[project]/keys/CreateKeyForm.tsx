@@ -5,13 +5,14 @@ import { useActionState } from "react";
 import { CopyTextButton } from "@/components/ui/CopyTextButton";
 import { createApiKeyAction } from "@/lib/actions";
 import { keepOnError } from "@/lib/keep-on-error";
+import { GENERIC_ERROR } from "@/lib/safe-error";
 
 type State = Awaited<ReturnType<typeof createApiKeyAction>>;
 
 /** The secret comes back in the action's answer and lives only here: never in a URL, a cookie, or the page's HTML. */
 export function CreateKeyForm({ org, project, projectId }: { org: string; project: string; projectId: string }) {
-  const [state, action] = useActionState(async (previous: State, form: FormData): Promise<State> => {
-    const next = await createApiKeyAction(form);
+  const [state, action, pending] = useActionState(async (previous: State, form: FormData): Promise<State> => {
+    const next = await createApiKeyAction(form).catch((): State => ({ error: GENERIC_ERROR }));
     // A failed second key must not take away the first secret, which may not have been copied yet.
     return next.error ? { key: previous.key, error: next.error } : next;
   }, {});
@@ -58,7 +59,7 @@ export function CreateKeyForm({ org, project, projectId }: { org: string; projec
               <label><input type="checkbox" name="scopes" value="evaluate" /> evaluate</label>
             </fieldset>
           </details>
-          <button type="submit" className="btn btn--primary">Criar chave</button>
+          <button type="submit" className="btn btn--primary" disabled={pending}>Criar chave</button>
           {state.error ? <p role="alert" className="ops-flash ops-flash--error">{state.error}</p> : null}
         </form>
       </section>

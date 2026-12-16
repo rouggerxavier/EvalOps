@@ -599,12 +599,11 @@ test("Fix-7B.7: touched pages sanitize query-driven error surfaces", () => {
   assert.match(traceDetail, /safeErrorMessage\(qp\.error/);
   assert.match(datasets, /safeErrorMessage\(qp\.error/);
   assert.match(experiments, /safeErrorMessage\(qp\.error/);
-  assert.match(keys, /safeErrorMessage\(qp\.error/);
   assert.equal(/\{qp\.error\}/.test(evaluations), false);
   assert.equal(/\{qp\.error\}/.test(traceDetail), false);
   assert.equal(/\{qp\.error\}/.test(datasets), false);
   assert.equal(/\{qp\.error\}/.test(experiments), false);
-  assert.equal(/\{qp\.error\}/.test(keys), false);
+  assert.equal(/searchParams/.test(keys), false); // this page takes no message from the address
 });
 
 // --- Phase 7E frontend polling -------------------------------------------

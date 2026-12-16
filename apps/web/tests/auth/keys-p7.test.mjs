@@ -54,7 +54,7 @@ test("keys: revocation and deletion both require explicit confirmation", () => {
   assert.match(actions, /const action = revoked \? deleteApiKeyAction : revokeApiKeyAction/);
   assert.match(actions, /if \(!confirming\)/);
   assert.match(actions, /\{revoked \? "Excluir" : "Revogar"\}/);
-  assert.match(actions, /action=\{action\}/);
+  assert.match(actions, /action=\{confirm\}/);
   assert.match(actions, /name="key_id"/);
   assert.match(actions, /name="project_id"/);
   assert.match(actions, /Confirmar/);
@@ -62,10 +62,8 @@ test("keys: revocation and deletion both require explicit confirmation", () => {
 });
 
 test("keys: status and success states are visible", () => {
-  assert.match(page, /qp\.revoked/);
-  assert.match(page, /qp\.deleted/);
-  assert.match(page, /Chave revogada/);
-  assert.match(page, /Chave excluída/);
+  assert.match(actions, /Chave revogada/);
+  assert.match(actions, /Chave excluída/);
   assert.match(page, /CopyTextButton/);
   assert.match(page, /badge--ok/);
   assert.match(page, /Revogada/);

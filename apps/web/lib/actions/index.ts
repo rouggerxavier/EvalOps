@@ -100,38 +100,36 @@ export async function createApiKeyAction(formData: FormData): Promise<{ key?: st
   }
 }
 
-export async function revokeApiKeyAction(formData: FormData): Promise<void> {
+export async function revokeApiKeyAction(formData: FormData): Promise<{ error?: string }> {
   const org = String(formData.get("org") ?? "");
   const project = String(formData.get("project") ?? "");
   const projectId = String(formData.get("project_id") ?? "");
   const keyId = String(formData.get("key_id") ?? "");
-  const path = projectPath(org, project, "keys");
 
-  let errorMsg: string | null = null;
   try {
     await revokeApiKey(projectId, keyId);
-    revalidatePath(path);
+    // No redirect: it would take a secret that was just created, and not copied yet, off the screen.
+    revalidatePath(projectPath(org, project, "keys"));
+    return {};
   } catch (error) {
-    errorMsg = messageFromActionError(error, "Failed to revoke API key");
+    return { error: messageFromActionError(error, "Failed to revoke API key") };
   }
-  redirectWithMessage(path, errorMsg ? { error: errorMsg } : { revoked: "1" });
 }
 
-export async function deleteApiKeyAction(formData: FormData): Promise<void> {
+export async function deleteApiKeyAction(formData: FormData): Promise<{ error?: string }> {
   const org = String(formData.get("org") ?? "");
   const project = String(formData.get("project") ?? "");
   const projectId = String(formData.get("project_id") ?? "");
   const keyId = String(formData.get("key_id") ?? "");
-  const path = projectPath(org, project, "keys");
 
-  let errorMsg: string | null = null;
   try {
     await deleteApiKey(projectId, keyId);
-    revalidatePath(path);
+    // No redirect: it would take a secret that was just created, and not copied yet, off the screen.
+    revalidatePath(projectPath(org, project, "keys"));
+    return {};
   } catch (error) {
-    errorMsg = messageFromActionError(error, "Failed to delete API key");
+    return { error: messageFromActionError(error, "Failed to delete API key") };
   }
-  redirectWithMessage(path, errorMsg ? { error: errorMsg } : { deleted: "1" });
 }
 
 export async function createRubricAction(_previous: { error?: string }, formData: FormData): Promise<{ error?: string }> {

@@ -223,7 +223,7 @@ test("an import that stopped halfway accepts corrected items under another name"
 
 test("refused datasets, experiments, keys and projects keep what was typed", async ({ page, context, baseURL }) => {
   test.setTimeout(240_000);
-  const { base, stamp } = await openWorkspace(context, baseURL);
+  const { base, stamp, headers, workspace } = await openWorkspace(context, baseURL);
 
   await page.goto(`${base}/datasets`);
   const dataset = page.getByLabel("Nome", { exact: true });
@@ -266,6 +266,8 @@ test("refused datasets, experiments, keys and projects keep what was typed", asy
   await expect(page.getByText("comparação longa", { exact: true })).toBeVisible();
   await expect(failure(page)).toHaveCount(0);
 
+  const previous = await context.request.post(`${API}/projects/${workspace.project_id}/api-keys`, { headers, data: { name: "antiga", environment: "prod", scopes: ["ingest"] } });
+  expect(previous.ok()).toBeTruthy();
   await page.goto(`${base}/keys`);
   const keyForm = page.locator("form", { hasText: "Criar chave" }); // the top bar has an "Ambiente" of its own
   const key = keyForm.getByLabel("Nome");
@@ -289,6 +291,23 @@ test("refused datasets, experiments, keys and projects keep what was typed", asy
   await page.getByRole("button", { name: "Criar chave" }).click();
   await expect(failure(page)).toBeVisible();
   await expect(secret).toHaveText(value);
+  // Rotating: the old key goes while the new secret is still on the screen.
+  const old = page.getByRole("row", { name: /antiga/ });
+  await old.getByRole("button", { name: "Revogar" }).click();
+  await old.getByRole("button", { name: "Confirmar" }).click();
+  await expect(old.getByText("Revogada")).toBeVisible();
+  await expect(secret).toHaveText(value);
+  await old.getByRole("button", { name: "Excluir" }).click();
+  await old.getByRole("button", { name: "Confirmar" }).click();
+  await expect(old).toHaveCount(0);
+  await expect(secret).toHaveText(value);
+  // A lost connection must not take it away either.
+  await page.route("**/keys*", (route) => route.request().method() === "POST" ? route.abort() : route.continue());
+  await key.fill("sem rede");
+  await page.getByRole("button", { name: "Criar chave" }).click();
+  await expect(failure(page)).toHaveText("Algo deu errado. Tente novamente.");
+  await expect(secret).toHaveText(value);
+  await page.unroute("**/keys*");
   const ingest = (secretValue: string) => context.request.post(`${API}/traces`, { headers: { "X-EvalOps-Key": secretValue }, data: { traces: [] } });
   expect((await ingest(value)).status()).not.toBe(401);
   expect((await ingest(`${value}x`)).status()).toBe(401);
@@ -307,6 +326,22 @@ test("refused datasets, experiments, keys and projects keep what was typed", asy
   await project.getByLabel("Identificador").fill(`segundo-${stamp}`);
   await project.getByRole("button", { name: "Criar projeto" }).click();
   await expect(page).toHaveURL(new RegExp(`/p/segundo-${stamp}/settings`));
+});
+
+test("an error is visible when the form was sent before React took over", async ({ page, context, baseURL }) => {
+  const { base, headers, workspace } = await openWorkspace(context, baseURL);
+  const created = await context.request.post(`${API}/projects/${workspace.project_id}/datasets`, { headers, data: { slug: "perguntas" } });
+  expect(created.ok()).toBeTruthy();
+  let release = () => {};
+  const sent = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/_next/static/**/*.js*", async (route) => { await sent; await route.continue().catch(() => {}); });
+  await page.goto(`${base}/datasets`, { waitUntil: "commit" });
+  await page.getByText("Novo dataset", { exact: true }).click();
+  await page.getByLabel("Nome", { exact: true }).fill("perguntas");
+  await page.getByRole("button", { name: "Criar dataset" }).click({ noWaitAfter: true });
+  release();
+  await expect(failure(page)).toBeVisible();
+  await expect(failure(page)).toHaveText("Já existe um dataset com este nome. Escolha outro.");
 });
 
 test("failed runner forms keep the text, and a registered runner leaves an empty form", async ({ page, context, baseURL }) => {
