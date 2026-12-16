@@ -47,7 +47,7 @@ Uma execução uncertain com gasto desconhecido retém a reserva e, sem relatór
 
 `POST /v1/executions/{id}/reconciliation` com Idempotency-Key e `{"amount_usd": "0.25", "reason": "..."}`. Responde 201 com `{id, execution_id, amount_usd, reason, created_by, created_at, warnings}`. `GET` no mesmo caminho devolve `{"execution_id", "reconciliation"}`, com `null` quando não há registro.
 
-- Só o owner, com o próprio login. Member e viewer recebem 403, chave de serviço recebe 403 e outra organização recebe 404. Trabalho oculto responde 404 a quem não é owner, como nas outras rotas. O owner concilia também trabalho oculto por restrição de fonte, pela API, sem receber o manifest.
+- Só o owner, com o próprio login. Member e viewer recebem 403, chave de serviço recebe 403 e outra organização recebe 404. Trabalho oculto responde 404 a member e viewer, como nas outras rotas. O owner concilia também trabalho oculto por restrição de fonte, pela API, sem receber o manifest.
 - O custo é obrigatório. Zero vale quando declarado; campo ausente ou nulo recebe 422. O motivo é obrigatório, com até 2000 caracteres.
 - O valor liquida a reserva uma única vez, no período em que ela foi feita, e libera o slot. Acima do teto reservado, o valor real é mantido, conta no orçamento daquele período e gera o aviso `reported_cost_exceeds_reserved_limit`.
 - É um registro novo em `execution_reconciliations`, imutável. Status uncertain, attempt, lease e relatórios tardios não mudam. Um relatório que chega depois continua sendo só evidência.

@@ -96,7 +96,7 @@ Se uma chamada de modelo é interrompida no meio, ou se o provider falso não in
 3. O próximo contato de um runner, um pedido de cancelamento ou a conciliação pelo owner muda o estado para `Incerta`. Não há varredura em background.
 4. A reserva e o slot continuam retidos. Rodar o runner de novo não repete a chamada: o primeiro heartbeat, enviado antes do harness, impede a API de reemitir o lease.
 
-Com `max_parallel=1`, o projeto fica bloqueado até o owner [conciliar](../ops/runner-leases.md#conciliação-pelo-owner): na tela da execução, informe o custo real e o motivo. Para este runner, o custo é a soma de `cost_usd` nos eventos `model_finished` da evidência local. Se a última chamada só tem `model_started`, some também o `cost_usd` dela no fixture. São valores declarados: nada foi cobrado de verdade. Não apague nem edite registros para destravar.
+Com `max_parallel=1`, o projeto fica bloqueado até o owner [conciliar](../ops/runner-leases.md#conciliação-pelo-owner): na tela da execução, informe o custo real e o motivo. Para este runner, o custo é a soma de `cost_usd` nos eventos `model_finished` da evidência local. Se a última chamada só tem `model_started`, some também o `cost_usd` dela no fixture. Um `cost_usd` nulo conta como zero. São valores declarados: nada foi cobrado de verdade. Não apague nem edite registros para destravar.
 
 ### Interromper com Ctrl+C
 

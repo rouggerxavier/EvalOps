@@ -76,7 +76,7 @@ for (const width of [1280, 375]) {
       expect(report.ok(), await report.text()).toBeTruthy();
       await page.goto(`${base}/executions/${run.execution_id}`);
       await expect(heading("Incerta")).toBeVisible();
-      await expect(section.getByRole("button", { name: "Registrar custo e encerrar" })).toBeEnabled();
+      await formReady(section.getByLabel("Custo real em USD"));
       return run.execution_id as string;
     }
     async function declare() {
@@ -109,6 +109,8 @@ for (const width of [1280, 375]) {
     await declare();
     await expect(section.getByRole("alert")).toContainText("já foi registrado");
     await expect(section.getByLabel("Motivo")).toHaveValue("Nada foi cobrado pelo provider");
+    await section.getByLabel("Motivo").fill("Nada foi cobrado");
+    await expect(section.getByRole("checkbox")).not.toBeChecked();  // a refusal asks for a new confirmation
     await page.reload();
     await expect(section.getByText("Outra aba")).toBeVisible();
 
