@@ -115,6 +115,6 @@ automatic_fail_conditions:
     const response = await page.goto(`${path}/${route}`);
     expect(response?.ok()).toBeTruthy();
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
-    await expect(page.getByText("Algo deu errado", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("Não foi possível carregar esta tela.")).toHaveCount(0);
   }
 });
