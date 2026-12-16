@@ -49,8 +49,7 @@ def _cron_jobs() -> list:
     return [
         cron(maintenance_cleanup_job, hour=maintenance_hour(), minute=0),
         cron(dispatch_sampling_job, minute=set(range(60))),
-        # One at a time: without a fixed ID, each minute would queue another run behind a long one.
-        cron(run_deletions_job, minute=set(range(60)), job_id="run_deletions"),
+        cron(run_deletions_job, minute=set(range(60))),
     ]
 
 

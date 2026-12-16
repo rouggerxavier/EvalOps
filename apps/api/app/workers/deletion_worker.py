@@ -5,8 +5,10 @@ import asyncio
 import logging
 import time
 from collections.abc import Callable
+from datetime import timedelta
 
 from app.domain.services.deletion_service import due_deletions, run_deletion
+from app.models import utcnow
 
 logger = logging.getLogger("evalops.worker.deletion")
 
@@ -30,6 +32,9 @@ def _run(db_factory, should_stop: Callable[[], bool]) -> dict[str, str]:
 
 
 async def run_deletions_job(ctx: dict) -> dict[str, str]:
+    enqueued = ctx.get("enqueue_time")
+    if enqueued is not None and utcnow() - enqueued > timedelta(minutes=1):
+        return {}  # it waited behind a long run and a newer tick exists: a backlog must not hold back other jobs
     loop = asyncio.get_running_loop()
     deadline = time.monotonic() + TIME_BUDGET_SECONDS
     return await asyncio.to_thread(_run, ctx["db_session_factory"],

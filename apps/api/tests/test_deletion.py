@@ -19,7 +19,6 @@ from app.maintenance import cleanup
 from app.ownership import load_project
 from app.schemas import PromptVersionCreate, RubricVersionCreate
 from app.workers import deletion_worker, maintenance_worker, replay_worker
-from app.workers.settings import WorkerSettings
 from deletion_helpers import JAN, KEPT, KEYS, MAR, SECRET, accept, fill_everything, request, work
 from test_audit_read_key_and_prompt_refs import RUBRIC
 from retention_helpers import add_trace, headers, pg_env, purged_costs, retention_env, snapshot  # noqa: F401
@@ -322,9 +321,44 @@ def test_crash_at_any_commit_resumes_without_losing_or_doubling_cost(env, monkey
     assert purged_costs(env) == {period: Decimal(cost) for period, cost in expected.items()}
 
 
-def test_worker_never_queues_a_second_run_behind_a_long_one():
-    (tick,) = [job for job in WorkerSettings.cron_jobs if job.coroutine is deletion_worker.run_deletions_job]
-    assert tick.job_id == "run_deletions" and len(tick.minute) == 60
+def test_tick_that_waited_behind_a_long_run_gives_way(env):
+    deletion_id = accept(env)
+    ctx = {"db_session_factory": env.factory, "enqueue_time": m.utcnow() - timedelta(seconds=90)}
+    assert asyncio.run(deletion_worker.run_deletions_job(ctx)) == {}
+    assert asyncio.run(deletion_worker.run_deletions_job({**ctx, "enqueue_time": m.utcnow()})) == {deletion_id: "completed"}
+
+
+def test_owner_can_retry_an_organization_deletion_that_blocks_near_the_end(env):
+    with env.factory() as db:  # corrupt: another organization's plan cites this one's budget
+        db.add(m.ExecutionPlan(id="pf-odd", project_id="pf", environment="dev", runner_id="pf-runner-used", policy_revision_id="pf-policy",
+                               organization_budget_revision_id="budget-org", manifest_content="", manifest_hash="h", access_label={}, created_by="owner"))
+        db.commit()
+    deletion_id = accept(env, org="org")
+    assert work(env) == {deletion_id: "blocked"}
+    with env.factory() as db:
+        assert job(env, deletion_id).reason == "foreign_reference"
+        db.query(m.ExecutionPlan).filter_by(id="pf-odd").delete()
+        db.commit()
+    assert request(env, org="org").json()["status"] == "running"
+    assert work(env) == {deletion_id: "completed"}
+
+
+def test_crash_between_the_export_file_and_its_row_is_resumed(env, monkeypatch):
+    with env.factory() as db:
+        db.get(m.ExportJob, "p1-export").file_path = "storage/exports/p1-export.jsonl"
+        db.commit()
+    original = deletion._commit_batch
+
+    def crash(db, current, deleted):
+        if not (exports_dir() / "p1-export.jsonl").exists():
+            raise RuntimeError("the worker died")
+        original(db, current, deleted)
+
+    deletion_id = accept(env)
+    with monkeypatch.context() as patch:
+        patch.setattr(deletion, "_commit_batch", crash)
+        assert work(env) == {deletion_id: "error"}
+    assert work(env) == {deletion_id: "completed"}
 
 
 def test_overlapping_calls_never_move_the_same_experiment_cost_twice(env):

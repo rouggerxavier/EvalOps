@@ -507,6 +507,11 @@ def _purge_exports(db: Session, job: m.DeletionJob, project_id: str, should_stop
         path = _safe_export_path(export_id, exports_dir())
         if path is None or _stored_elsewhere(file_path, path):
             raise _Blocked("unsafe_export_file")
+        if file_path and not Path(file_path).is_absolute():
+            # Found here. Say so first, or a crash after the unlink would look like a file stored elsewhere.
+            db.execute(update(m.ExportJob).where(m.ExportJob.id == export_id).values(file_path=str(path)),
+                       execution_options={"synchronize_session": False})
+            db.commit()
         try:
             path.unlink(missing_ok=True)
         except OSError:
@@ -541,12 +546,15 @@ def _purge_experiment_runs(db: Session, job: m.DeletionJob, project_id: str, sho
 
 def _purge_organization(db: Session, job: m.DeletionJob, should_stop: Stop) -> bool:
     """What belongs to the organization itself. User accounts are never touched."""
-    for model in (m.OrganizationInvitation, m.Membership, m.Subscription, m.OrganizationExecutionBudgetRevision, m.AuditLog):
-        if not _sweep(db, job, model, model.organization_id == job.organization_id, should_stop):
-            return False
+    def owned(model):
+        return model, model.organization_id == job.organization_id
+
     # The plan made for this organization alone; shared plans stay.
     own_plan = and_(m.Plan.code == f"org-{job.organization_id}", ~exists().where(m.Subscription.plan_id == m.Plan.id))
-    return _sweep(db, job, m.Plan, own_plan, should_stop)
+    # Memberships last: while something blocks, an owner can still ask for another attempt.
+    return all(_sweep(db, job, model, condition, should_stop) for model, condition in (
+        owned(m.OrganizationInvitation), owned(m.Subscription), (m.Plan, own_plan), owned(m.OrganizationExecutionBudgetRevision),
+        owned(m.AuditLog), owned(m.Membership)))
 
 
 def _finish(db: Session, job: m.DeletionJob, projects: list[str]) -> str:

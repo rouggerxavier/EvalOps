@@ -20,11 +20,13 @@ INDEXES = {
 # Older audit rows about a trace name only the trace. Once retention deletes it, nobody could tell whose they are.
 PROJECT_OF_TRACE_AUDIT = {
     # As text: PostgreSQL refuses to parse a stored JSON with an escaped NUL, and one such row would stop the upgrade.
-    "postgresql": """
+    # A replay may have a variable called project_id, so its rows only count as done when the key comes first.
+    "postgresql": r"""
         UPDATE audit_logs SET payload = ('{"project_id": "' || traces.project_id || '"'
-            || CASE payload::text WHEN '{}' THEN '}' ELSE ', ' || substr(payload::text, 2) END)::json
+            || CASE WHEN payload::text ~ '^\{\s*\}' THEN '}' ELSE ', ' || substr(payload::text, 2) END)::json
         FROM traces WHERE traces.id = audit_logs.target_id AND traces.organization_id = audit_logs.organization_id
-        AND left(payload::text, 1) = '{' AND strpos(payload::text, '"project_id"') = 0""",
+        AND left(payload::text, 1) = '{' AND (strpos(payload::text, '"project_id"') = 0
+            OR action = 'trace.rerun_requested' AND strpos(payload::text, '{"project_id": ') <> 1)""",
     "sqlite": """
         UPDATE audit_logs SET payload = json_set(payload, '$.project_id', (SELECT project_id FROM traces WHERE id = audit_logs.target_id))
         WHERE json_extract(payload, '$.project_id') IS NULL AND EXISTS (
@@ -43,10 +45,11 @@ def upgrade() -> None:
                 ).scalar():
                     op.execute(f"DROP INDEX CONCURRENTLY {name}")
                 op.create_index(name, table, columns, postgresql_concurrently=True, if_not_exists=True)
+            op.execute(PROJECT_OF_TRACE_AUDIT[dialect])  # repeatable, and out of the transaction that may give up below
     else:
         for name, (table, columns) in INDEXES.items():
             op.create_index(name, table, columns)
-    op.execute(PROJECT_OF_TRACE_AUDIT[dialect])  # before the locks below, because it reads the whole audit
+        op.execute(PROJECT_OF_TRACE_AUDIT[dialect])
     if dialect == "postgresql":
         # Fail instead of queueing in front of live traffic. Just run it again.
         op.execute("SET LOCAL lock_timeout = '500ms'")

@@ -51,6 +51,7 @@ def test_deletion_migration_roundtrip(monkeypatch, tmp_path, dialect):
                  "redacted": False, "created_at": NOW}
         audit = {  # target and payload before, and whether the upgrade may add the project
             "old": ("t", {"note": "x", "odd": "\x00 \ud83d"}, True), "empty": ("t", {}, True), "known": ("t", {"project_id": "other"}, False),
+            "replay": ("t", {"variables": {"project_id": "42"}}, True),
             "gone": ("purged", {"note": "x"}, False), "list": ("t", ["x"], False),
         }
         with engine.begin() as conn:
@@ -59,7 +60,7 @@ def test_deletion_migration_roundtrip(monkeypatch, tmp_path, dialect):
             conn.execute(metadata.tables["traces"].insert().values(**trace))
             for audit_id, (target, payload, _) in audit.items():
                 conn.execute(metadata.tables["audit_logs"].insert().values(
-                    id=audit_id, organization_id="org", action="trace.flagged", target_type="trace", target_id=target, payload=payload, created_at=NOW))
+                    id=audit_id, organization_id="org", action="trace.rerun_requested" if audit_id == "replay" else "trace.flagged", target_type="trace", target_id=target, payload=payload, created_at=NOW))
             if schema:  # what an interrupted CREATE INDEX CONCURRENTLY leaves behind
                 conn.execute(text(f"CREATE INDEX {INDEX} ON predictions (sample_id)"))
                 conn.execute(text(f"UPDATE pg_index SET indisvalid = false WHERE indexrelid = '{INDEX}'::regclass"))
