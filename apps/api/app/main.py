@@ -18,6 +18,7 @@ from app.api.routes_phase5 import router as phase5_router
 from app.api.routes_phase6 import router as phase6_router
 from app.api.routes_trace_actions import router as trace_actions_router
 from app.api.routes_quality_gate import router as quality_gate_router
+from app.api.routes_retention import router as retention_router
 from app.api.routes_sampling import router as sampling_router
 from app.api.routes_tasks import router as tasks_router
 from app.api.routes_investigations import router as investigations_router
@@ -223,6 +224,7 @@ app.include_router(phase6_router)
 app.include_router(trace_actions_router)
 app.include_router(quality_gate_router)
 app.include_router(sampling_router)
+app.include_router(retention_router)
 
 
 @app.get("/health/liveness")

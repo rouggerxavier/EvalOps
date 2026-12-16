@@ -1,18 +1,19 @@
-"""Worker cron: daily maintenance cleanup (expired revoked tokens and exports)."""
+"""Worker cron: daily maintenance cleanup (expired rows and traces past their project's retention)."""
 from __future__ import annotations
 
 import asyncio
 import logging
 import os
-from datetime import timezone, tzinfo
+from datetime import datetime, timezone, tzinfo
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from app.maintenance.cleanup import _totals, run_all
+from app.maintenance.cleanup import _totals, cleanup_expired_traces, run_expired_rows
 
 logger = logging.getLogger("evalops.worker.maintenance")
 
 DEFAULT_MAINTENANCE_HOUR = 3
 CLEANUP_BATCH_SIZE = 1000
+REPORT_AFTER_SECONDS = 240  # below arq's default job_timeout
 
 
 def maintenance_timezone() -> tzinfo:
@@ -40,18 +41,31 @@ def maintenance_hour() -> int:
 
 def _cleanup(db_factory) -> dict:
     # Bounded batches, each committed by the cleanup services, so a backlog never runs into job_timeout as one pass.
+    now = datetime.now(timezone.utc)
     summaries = []
     with db_factory() as db:
         while True:
-            batch = run_all(db, dry_run=False, limit=CLEANUP_BATCH_SIZE)
+            batch = run_expired_rows(db, now=now, dry_run=False, limit=CLEANUP_BATCH_SIZE)
             summaries.extend(batch)
             # Stop on a batch that deleted nothing: non-expired or unsafe rows stay and would loop forever.
             if not any(s.deleted_rows for s in batch):
                 break
-    return _totals(summaries)
+        # Pages through its own windows and commits per trace: skipped traces do not end this pass.
+        summaries.append(cleanup_expired_traces(db, now=now, dry_run=False))
+    totals = _totals(summaries)
+    logger.info("maintenance.cron_done", extra={"event": "maintenance.cron_done", **totals})
+    return totals
 
 
 async def maintenance_cleanup_job(ctx: dict) -> dict:
-    totals = await asyncio.to_thread(_cleanup, ctx["db_session_factory"])
-    logger.info("maintenance.cron_done", extra={"event": "maintenance.cron_done", **totals})
-    return totals
+    """A first trace purge can outlast job_timeout: free the job slot and let the thread finish and log on its own.
+
+    A longer timeout here would also delay the crash recovery of every other job, which arq derives from the largest one.
+    """
+    work = asyncio.create_task(asyncio.to_thread(_cleanup, ctx["db_session_factory"]))
+    done, _ = await asyncio.wait({work}, timeout=REPORT_AFTER_SECONDS)
+    if done:
+        return work.result()
+    ctx["maintenance_cleanup"] = work  # the event loop only keeps a weak reference
+    logger.info("maintenance.cron_continues", extra={"event": "maintenance.cron_continues"})
+    return {"status": "running"}

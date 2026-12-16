@@ -40,10 +40,12 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.config import exports_dir
-from app.models import ExportJob, PasswordReset, RevokedToken
+from app.domain.services import trace_retention_service as retention
+from app.models import ExportJob, PasswordReset, Project, RevokedToken
 
 logger = logging.getLogger("evalops.maintenance")
 
@@ -51,7 +53,9 @@ TARGET_ALL = "all"
 TARGET_REVOKED_TOKENS = "revoked-tokens"
 TARGET_EXPORTS = "exports"
 TARGET_PASSWORD_RESETS = "password-resets"
-TARGET_CHOICES = (TARGET_ALL, TARGET_REVOKED_TOKENS, TARGET_EXPORTS, TARGET_PASSWORD_RESETS)
+TARGET_TRACE_RETENTION = "trace-retention"
+TARGET_CHOICES = (TARGET_ALL, TARGET_REVOKED_TOKENS, TARGET_EXPORTS, TARGET_PASSWORD_RESETS, TARGET_TRACE_RETENTION)
+MAX_REPORTED_IDS = 100
 
 
 def _now(now: datetime | None) -> datetime:
@@ -101,6 +105,10 @@ class CleanupSummary:
     deleted_files: int = 0
     missing_files: int = 0
     skipped_unsafe: int = 0
+    # Trace retention only: in use by a worker, replay not finished, cited by classified evidence.
+    skipped_busy: int = 0
+    skipped_pending: int = 0
+    skipped_referenced: int = 0
     dry_run: bool = True
     errors: int = 0
     unsafe_ids: list[str] = field(default_factory=list)
@@ -298,13 +306,61 @@ def cleanup_expired_password_resets(session: Session, *, now: datetime | None = 
     return summary
 
 
-def run_all(
+def cleanup_expired_traces(session: Session, *, now: datetime | None = None,
+                           dry_run: bool = True, limit: int | None = None) -> CleanupSummary:
+    """Physically delete traces past their project's opt-in retention, one commit per trace.
+
+    Walks each project in ``(created_at, id)`` windows with a cursor, so traces that cannot
+    be removed now never hide the ones behind them. For the same reason ``limit`` bounds the
+    traces removed, not the ones scanned.
+
+    A dry run only reads. It does not probe execution locks: taking one, even for an instant,
+    would make a worker see the trace as busy.
+    """
+    moment = _now(now)
+    summary = CleanupSummary(target="trace_retention", dry_run=dry_run)
+
+    def done() -> bool:
+        return limit is not None and summary.deleted_rows >= limit
+
+    projects = session.query(Project.id).filter(Project.trace_retention_days.isnot(None)).order_by(Project.id).all()
+    for (project_id,) in projects:
+        cursor = None
+        while not done() and (window := retention.expired_traces(session, project_id, moment, cursor)):
+            for cursor in window:
+                if done():
+                    break
+                summary.scanned += 1
+                trace_id = cursor[1]
+                try:
+                    outcome = retention.purge_trace(session, project_id, trace_id, moment, dry_run=dry_run)
+                except SQLAlchemyError as exc:
+                    # One trace rolled back whole; the next run retries it.
+                    session.rollback()
+                    summary.errors += 1
+                    logger.error("maintenance.cleanup.trace_retention_failed", extra={
+                        "event": "maintenance.cleanup.trace_retention_failed", "trace_id": trace_id,
+                        "error": type(exc).__name__})
+                    continue
+                if outcome == retention.CONFIG_CHANGED:
+                    break  # select again from the cursor, under the current configuration
+                if outcome == retention.GONE:
+                    continue
+                setattr(summary, outcome, getattr(summary, outcome) + 1)
+                if outcome == retention.SKIPPED_UNSAFE and len(summary.unsafe_ids) < MAX_REPORTED_IDS:
+                    summary.unsafe_ids.append(trace_id)
+    logger.info("maintenance.cleanup.trace_retention", extra={"event": "maintenance.cleanup.trace_retention"})
+    return summary
+
+
+def run_expired_rows(
     session: Session,
     *,
     now: datetime | None = None,
     dry_run: bool = True,
     limit: int | None = None,
 ) -> list[CleanupSummary]:
+    """Targets that delete rows already past their own ``expires_at``."""
     moment = _now(now)
     return [
         cleanup_expired_password_resets(session, now=moment, dry_run=dry_run, limit=limit),
@@ -320,6 +376,20 @@ def run_all(
             dry_run=dry_run,
             limit=limit,
         ),
+    ]
+
+
+def run_all(
+    session: Session,
+    *,
+    now: datetime | None = None,
+    dry_run: bool = True,
+    limit: int | None = None,
+) -> list[CleanupSummary]:
+    moment = _now(now)
+    return [
+        *run_expired_rows(session, now=moment, dry_run=dry_run, limit=limit),
+        cleanup_expired_traces(session, now=moment, dry_run=dry_run, limit=limit),
     ]
 
 
@@ -354,6 +424,8 @@ def run_target(
                 limit=limit,
             )
         ]
+    if target == TARGET_TRACE_RETENTION:
+        return [cleanup_expired_traces(session, now=moment, dry_run=dry_run, limit=limit)]
     raise ValueError(f"unknown cleanup target: {target}")
 
 
@@ -364,6 +436,9 @@ def _totals(summaries: list[CleanupSummary]) -> dict[str, int]:
         "deleted_files": sum(s.deleted_files for s in summaries),
         "missing_files": sum(s.missing_files for s in summaries),
         "skipped_unsafe": sum(s.skipped_unsafe for s in summaries),
+        "skipped_busy": sum(s.skipped_busy for s in summaries),
+        "skipped_pending": sum(s.skipped_pending for s in summaries),
+        "skipped_referenced": sum(s.skipped_referenced for s in summaries),
         "errors": sum(s.errors for s in summaries),
     }
 
@@ -406,14 +481,16 @@ def _print_summary(payload: dict, *, stream) -> None:
         print(
             "target={target} scanned={scanned} deleted_rows={deleted_rows} "
             "deleted_files={deleted_files} missing_files={missing_files} "
-            "skipped_unsafe={skipped_unsafe} errors={errors}".format(**summary),
+            "skipped_unsafe={skipped_unsafe} errors={errors} skipped_busy={skipped_busy} "
+            "skipped_pending={skipped_pending} skipped_referenced={skipped_referenced}".format(**summary),
             file=stream,
         )
     totals = payload["totals"]
     print(
         "total scanned={scanned} deleted_rows={deleted_rows} "
         "deleted_files={deleted_files} missing_files={missing_files} "
-        "skipped_unsafe={skipped_unsafe} errors={errors}".format(**totals),
+        "skipped_unsafe={skipped_unsafe} errors={errors} skipped_busy={skipped_busy} "
+        "skipped_pending={skipped_pending} skipped_referenced={skipped_referenced}".format(**totals),
         file=stream,
     )
     if payload.get("error"):
@@ -423,7 +500,7 @@ def _print_summary(payload: dict, *, stream) -> None:
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m app.maintenance.cleanup",
-        description="Delete expired RevokedToken / ExportJob rows (7F-D ops).",
+        description="Delete expired tokens, resets, exports and traces past their project's retention.",
     )
     # Dry-run is the default; deletion requires an explicit --apply so an
     # accidental invocation can never destroy data.
@@ -448,7 +525,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--limit",
         type=int,
         default=None,
-        help="Maximum rows to scan per selected target.",
+        help="Maximum rows to scan per selected target; for trace-retention, maximum traces to remove.",
     )
     parser.add_argument(
         "--json",

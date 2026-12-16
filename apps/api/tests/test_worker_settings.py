@@ -107,6 +107,25 @@ def test_maintenance_cleanup_job_applies_run_all_in_batches(monkeypatch) -> None
         assert [row.jti for row in db.query(RevokedToken).all()] == ["jti_live"]
 
 
+def test_long_maintenance_cleanup_frees_the_job_and_finishes(monkeypatch) -> None:
+    import asyncio
+    from threading import Event
+
+    from app.workers import maintenance_worker
+
+    release = Event()
+    monkeypatch.setattr(maintenance_worker, "REPORT_AFTER_SECONDS", 0.05)
+    monkeypatch.setattr(maintenance_worker, "_cleanup", lambda factory: release.wait(10) and {"deleted_rows": 1})
+
+    async def scenario():
+        ctx = {"db_session_factory": None}
+        assert await maintenance_worker.maintenance_cleanup_job(ctx) == {"status": "running"}
+        release.set()
+        return await ctx["maintenance_cleanup"]
+
+    assert asyncio.run(scenario()) == {"deleted_rows": 1}
+
+
 def test_worker_settings_registers_invitation_and_recovery():
     from app.workers.settings import WorkerSettings
     from app.workers.invitation_worker import send_invitation_job

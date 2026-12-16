@@ -180,11 +180,13 @@ def content_preview(db: Session, *, scope: str, target_id: str, organization_id:
             counts[model.__tablename__] = _count(db, model, model.organization_id == organization_id)
         accounts = db.query(m.OrganizationExecutionAccount.period, m.OrganizationExecutionAccount.spent_units).filter(
             m.OrganizationExecutionAccount.organization_id == organization_id)
-        for period, total, replay in db.query(m.UsageCounter.period, m.UsageCounter.cost_usd, m.UsageCounter.replay_cost_usd).filter(
+        for period, total, replay, purged in db.query(m.UsageCounter.period, m.UsageCounter.cost_usd, m.UsageCounter.replay_cost_usd,
+                                                      m.UsageCounter.purged_evaluation_cost_usd).filter(
                 m.UsageCounter.organization_id == organization_id).order_by(m.UsageCounter.period):
             costs.extend([
                 DeletionCost(period=period, source="organization_usage_counter", known_cost_usd=total),
                 DeletionCost(period=period, source="organization_replay_counter", known_cost_usd=replay),
+                DeletionCost(period=period, source="organization_purged_evaluation_counter", known_cost_usd=purged),
             ])
         dependencies.append(DeletionDependency(code="organization_finance_audit_policy_unresolved", count=1))
         invitations = _count(db, m.OrganizationInvitation, (m.OrganizationInvitation.organization_id == organization_id)

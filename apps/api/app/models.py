@@ -82,7 +82,10 @@ class OrganizationInvitation(Base):
 
 class Project(Base):
     __tablename__ = "projects"
-    __table_args__ = (UniqueConstraint("organization_id", "slug", name="uq_projects_org_slug"),)
+    __table_args__ = (
+        UniqueConstraint("organization_id", "slug", name="uq_projects_org_slug"),
+        CheckConstraint("trace_retention_days BETWEEN 1 AND 36500", name="ck_projects_trace_retention_days"),
+    )
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
@@ -90,6 +93,8 @@ class Project(Base):
     slug: Mapped[str] = mapped_column(String(255))
     description: Mapped[str | None] = mapped_column(Text(), nullable=True)
     default_environment: Mapped[str] = mapped_column(String(16), default="prod", server_default="prod")
+    # NULL keeps traces forever; a value lets the daily cleanup physically delete older ones.
+    trace_retention_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
@@ -146,6 +151,7 @@ class Trace(Base):
     __tablename__ = "traces"
     __table_args__ = (
         UniqueConstraint("project_id", "client_trace_id", name="uq_traces_project_client"),
+        Index("ix_traces_project_created_id", "project_id", "created_at", "id"),
         # Postgres-only expression indexes, same as migration 0006_prompt_ref_index.
         Index("ix_traces_metadata_prompt_ref", text("(metadata->>'prompt_ref')")).ddl_if(dialect="postgresql"),
         Index("ix_traces_metadata_prompt_version_ref", text("(metadata->>'prompt_version_ref')")).ddl_if(
@@ -194,7 +200,9 @@ class Span(Base):
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     trace_id: Mapped[str] = mapped_column(ForeignKey("traces.id", ondelete="CASCADE"), index=True)
-    parent_span_id: Mapped[str | None] = mapped_column(ForeignKey("spans.id", ondelete="CASCADE"), nullable=True)
+    parent_span_id: Mapped[str | None] = mapped_column(
+        ForeignKey("spans.id", ondelete="CASCADE"), nullable=True, index=True
+    )
     type: Mapped[str] = mapped_column(String(32))
     name: Mapped[str] = mapped_column(String(255))
     status: Mapped[str] = mapped_column(String(16))
@@ -213,6 +221,7 @@ class Span(Base):
     fallback_from_span_id: Mapped[str | None] = mapped_column(
         ForeignKey("spans.id", ondelete="SET NULL"),
         nullable=True,
+        index=True,
     )
     input: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     output: Mapped[dict | None] = mapped_column(JSON, nullable=True)
@@ -537,6 +546,8 @@ class UsageCounter(Base):
     tokens_ingested: Mapped[int] = mapped_column(Integer, default=0)
     # Judge-budget spend of trace replays (reserved at enqueue, settled by the worker); server-only.
     replay_cost_usd: Mapped[float] = mapped_column(Numeric(12, 6), default=0, server_default="0")
+    # Known cost of evaluation runs deleted by trace retention, in the month each run was created; server-only.
+    purged_evaluation_cost_usd: Mapped[float] = mapped_column(Numeric(12, 6), default=0, server_default="0")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
@@ -605,7 +616,7 @@ class EvaluationSamplingJob(Base):
     rubric_version: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(16), default="pending")
     reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    run_id: Mapped[str | None] = mapped_column(ForeignKey("evaluation_runs.id", ondelete="SET NULL"), nullable=True)
+    run_id: Mapped[str | None] = mapped_column(ForeignKey("evaluation_runs.id", ondelete="SET NULL"), nullable=True, index=True)
     dispatch_attempts: Mapped[int] = mapped_column(Integer, default=0)
     execution_attempts: Mapped[int] = mapped_column(Integer, default=0)
     next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
