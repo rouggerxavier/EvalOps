@@ -19,7 +19,7 @@ Toda chamada de modelo ou ferramenta é um pedido do harness ao supervisor. O su
 
 O harness roda com `docker run --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 65534:65534 --memory 256m --cpus 1 --pids-limit 64`, sem montar arquivos e com as variáveis de proxy vazias, para o Docker não copiar as do host. Antes da primeira chamada, ele verifica se existe rota de rede. Se existir, a execução falha com `policy:egress_not_denied`.
 
-`--image` aceita qualquer imagem local com Python. O runner resolve a tag uma vez, executa pelo ID e grava esse ID na evidência.
+`--image` aceita uma imagem local que tenha `python` no PATH e não defina `ENTRYPOINT`. Outra imagem falha depois do claim. O runner resolve a tag uma vez, executa pelo ID e grava esse ID na evidência.
 
 `--isolation process` roda o harness sem container. Use essa opção só para desenvolver: ela **não** nega a rede, e o relatório registra `isolation=process`.
 
@@ -71,7 +71,7 @@ evalops execution-start --project "$PROJECT" --plan PLAN_ID --idempotency-key ad
 evalops runner-fixture "$RUNNER" --fixture examples/fixture-runner/two-turn.json --evidence-dir ./evidencias --json
 ```
 
-O runner processa no máximo uma execução por chamada. Fila vazia imprime `{"lease": null}`. O código de saída é 0 para `succeeded` ou fila vazia, 1 para outro desfecho ou relatório recusado, e 2 para erro de uso, fixture inválido ou isolamento não confirmado.
+O runner processa no máximo uma execução por chamada. Fila vazia imprime `{"lease": null}`. O código de saída é 0 para `succeeded` ou fila vazia, 1 para outro desfecho ou relatório recusado, e 2 para erro de uso, fixture inválido, isolamento não confirmado ou falha ao gravar a evidência. Neste último caso, o relatório pode já ter sido aceito: confira o status na tela.
 
 Confira o resultado em Avaliações > Execuções e evidências: status, reserva retida, gasto conhecido, lease, tentativa e ledger.
 
@@ -80,12 +80,12 @@ Confira o resultado em Avaliações > Execuções e evidências: status, reserva
 | Status | Motivo | Dinheiro |
 | --- | --- | --- |
 | `succeeded` | `fixture_completed` | Custo declarado é liquidado e a sobra da reserva é liberada |
-| `failed` | `policy:*`: limite, rede ou manifest não suportado. `data:*`: fixture ausente ou hash divergente. `infra:*`: harness encerrou, quebrou o protocolo ou não entregou uma saída por turno; `infra:supervisor_error`: erro inesperado do próprio runner, como disco cheio | Custo conhecido é liquidado |
+| `failed` | `policy:*`: limite, rede ou manifest não suportado. `data:*`: fixture ausente ou hash divergente. `infra:*`: harness encerrou, quebrou o protocolo ou não entregou uma saída por turno; `infra:supervisor_error`: erro inesperado do próprio runner, como disco cheio. `operator:interrupted`: Ctrl+C no runner | Custo conhecido é liquidado |
 | `timed_out` | `policy:wall_time_s` | Igual a `failed` |
 | `cancelled` | `operator:cancel_requested` | Igual a `failed` |
 | `uncertain` | `infra:lease_*`, `policy:unreported_charge` ou lease vencido | Gasto desconhecido mantém a reserva |
 
-Dois prazos valem durante todo o trabalho: `wall_time_s` e o lease. O que vencer primeiro encerra o harness, mesmo que a API aceite a conexão e não responda. O relógio conta o tempo em que o computador dormiu: ao acordar depois do prazo, nenhuma outra chamada começa.
+Dois prazos valem durante todo o trabalho: `wall_time_s` e o lease. Os dois contam a partir do primeiro claim que pode ter chegado à API. O que vencer primeiro encerra o harness, mesmo que a API aceite a conexão e não responda. O relógio conta o tempo em que o computador dormiu: ao acordar depois do prazo, nenhuma outra chamada começa.
 
 Se uma chamada de modelo é interrompida no meio, ou se o provider falso não informa o custo, o gasto é `unknown`, nunca zero. Nesse caso, nenhuma outra chamada de modelo começa.
 
@@ -104,7 +104,7 @@ Use o botão na tela ou `evalops execution-cancel EXECUTION_ID`. O runner perceb
 
 ## Evidência local
 
-`--evidence-dir` recebe um arquivo `ATTEMPT_ID.jsonl` por tentativa, com hashes, nomes de ferramentas, tokens e custos. Ele não contém a chave, o token do lease nem o texto das mensagens. O primeiro evento, `started`, registra os hashes do manifest e do fixture, o isolamento e o ID da imagem (`null` com `--isolation process`). O mesmo manifest, o mesmo fixture e a mesma imagem produzem o mesmo `evidence=sha256:...`, que também fica no motivo de saída guardado pela API.
+`--evidence-dir` recebe um arquivo `ATTEMPT_ID.jsonl` por tentativa, com hashes, nomes de ferramentas, tokens e custos. Ele não contém a chave, o token do lease nem o texto das mensagens. O primeiro evento, `started`, registra os hashes do manifest e do fixture, o isolamento e o ID da imagem (`null` com `--isolation process`). O mesmo manifest, o mesmo fixture e o mesmo ID de imagem produzem o mesmo `evidence=sha256:...`, que também fica no motivo de saída guardado pela API. O ID da mesma imagem pode mudar entre instalações do Docker. Depois de uma falha de gravação, o arquivo pode ter uma linha que não entrou no hash.
 
 Preserve esses arquivos. Um `ATTEMPT_ID.jsonl` existente impede que a mesma tentativa rode outra vez.
 
@@ -114,6 +114,8 @@ O runner repete a publicação até o lease vencer. Se a API continuar fora, o d
 
 - O runner não lê o snapshot e não publica predições nem traces. O protocolo atual só aceita status, motivo, captura e custo.
 - `environment_digest`, commit e versões do manifest são declarações de quem criou o plano. O runner confere adapter, modo, repetições e hash do fixture.
+- Um fixture tem no máximo 250 kB. O runner recusa arquivo malformado antes do claim, mas respostas ou ferramentas que faltam no roteiro só aparecem durante a execução, como `data:*`.
+- Se o arquivo de evidência não puder ser criado logo depois do claim, o runner mostra o erro e não envia relatório. A execução fica incerta quando o lease vencer.
 - O ID da imagem prova qual imagem local rodou, não que ela seja confiável.
 - Se a API reemite o token porque uma cópia atrasada do claim chegou depois, o runner repete o claim uma vez. Uma segunda troca antes do primeiro heartbeat encerra a execução como incerta, sem iniciar o harness.
 - Uma chamada em andamento quando o computador dorme só é interrompida quando ele acorda. No Windows, o relógio usado é o `time.monotonic()` do Python, e o runner não foi testado nesse sistema.

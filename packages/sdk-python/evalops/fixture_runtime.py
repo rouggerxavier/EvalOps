@@ -27,7 +27,9 @@ IMAGE = "python:3.12-slim"
 SAFE_EFFECTS = {"read", "simulated_write"}
 MAX_LINE = 1_000_000
 MAX_DELAY_MS = 86_400_000  # the longest wall_time_s that a manifest accepts
+MAX_FIXTURE = 250_000  # JSON escapes can triple it, and the harness sends the whole conversation in one line
 CLAIM_RETRY_S = 30
+HEARTBEAT_JOIN_S = 10
 PROXY_VARIABLES = ("HTTP_PROXY", "HTTPS_PROXY", "FTP_PROXY", "ALL_PROXY", "NO_PROXY")
 REMOVAL_TIMEOUT_S = 20
 
@@ -69,8 +71,10 @@ def _usd(value) -> Decimal:
 
 
 def load_fixture(path) -> dict:
-    """Validate the whole file before claiming, so a bad fixture never consumes an admitted execution."""
+    """Refuse a malformed file before claiming. A valid script may still run out of replies, which fails closed later."""
     raw = Path(path).read_bytes()
+    if len(raw) > MAX_FIXTURE:
+        raise ValueError(f"fixture is larger than {MAX_FIXTURE} bytes")
     try:
         data = json.loads(raw)
         turns, steps, tools = data["turns"], [], {}
@@ -80,8 +84,10 @@ def load_fixture(path) -> dict:
         for step in data["model"]:
             if ("tool" in step) == ("text" in step) or not _natural(step["tokens"]) or not _delay(step.get("delay_ms", 0)):
                 raise ValueError("fixture model step is invalid")
-            reply = {"text": str(step["text"])} if "text" in step else {
-                "tool": {"name": str(step["tool"]["name"]), "arguments": dict(step["tool"]["arguments"])}}
+            if not isinstance(step["text"] if "text" in step else step["tool"]["name"], str):
+                raise ValueError("fixture model step needs a text reply or a tool name")
+            reply = {"text": step["text"]} if "text" in step else {
+                "tool": {"name": step["tool"]["name"], "arguments": dict(step["tool"]["arguments"])}}
             steps.append({"reply": reply, "tokens": step["tokens"], "delay_ms": step.get("delay_ms", 0),
                           "cost": None if step["cost_usd"] is None else _usd(step["cost_usd"])})
         for tool in data["tools"]:
@@ -171,33 +177,37 @@ def run_once(client, runner_id: str, fixture, evidence_dir, *, isolation: str = 
     evidence.mkdir(parents=True, exist_ok=True)
     tempfile.TemporaryFile(dir=evidence).close()  # an unwritable folder must not consume an admitted execution
     image = container_ready(image) if isolation == "container" else None
-    claim_key, attempts = str(uuid.uuid4()), []
+    claim_key, sent = str(uuid.uuid4()), []
 
     def claim():
-        attempts.append(_now())
-        return client.claim(runner_id, idempotency_key=claim_key)
+        sent.append(_now())
+        try:
+            return client.claim(runner_id, idempotency_key=claim_key)
+        except (httpx.ConnectError, httpx.ConnectTimeout):
+            sent.pop()  # never reached the API, so it cannot have been granted
+            raise
 
     lease = _retry(claim, _now() + CLAIM_RETRY_S)
     if lease is None:
         return None
-    return _Run(client, lease, loaded, evidence, isolation, image, heartbeat_s, attempts, claim).execute()
+    return _Run(client, lease, loaded, evidence, isolation, image, heartbeat_s, sent[0], claim).execute()
 
 
 class _Run:
-    def __init__(self, client, lease, fixture, evidence, isolation, image, heartbeat_s, attempts, claim):
+    def __init__(self, client, lease, fixture, evidence, isolation, image, heartbeat_s, granted, claim):
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", lease["attempt_id"]):
             raise ValueError("unexpected attempt id")
         self.client, self.lease, self.fixture, self.isolation, self.image = client, lease, fixture, isolation, image
         self.claim = claim
         self.limits = lease["manifest"]["limits"]
         self.interval = min(heartbeat_s or lease["heartbeat_interval_s"], lease["heartbeat_interval_s"])
-        # Any attempt may have been the one granted, so the lease counts from the first; work counts from the last.
-        self.confirmed, self.deadline = attempts[0], attempts[-1] + self.limits["wall_time_s"]
+        # The answer may come from a retry, so both limits count from the first claim that may have been granted.
+        self.confirmed, self.deadline = granted, granted + self.limits["wall_time_s"]
         # Exclusive creation: an attempt that already left evidence here is never executed again.
         self.journal = open(evidence / f"{lease['attempt_id']}.jsonl", "x", encoding="utf-8")
         self.sealed = hashlib.sha256()
         self.container = f"evalops-fixture-{lease['attempt_id']}"
-        self.child = None
+        self.child, self.interrupted = None, False
         self.halt, self.delivered, self.stopped = threading.Event(), threading.Event(), None
         self.cost, self.tokens, self.model_calls, self.tool_calls = Decimal(0), 0, 0, 0
         self.unconfirmed_charges = 0
@@ -222,6 +232,8 @@ class _Run:
             except httpx.HTTPStatusError as error:
                 accepted = False  # the API keeps a refused report as late evidence without changing the terminal state
                 self._write({"event": "report_refused", "http_status": error.response.status_code})
+        if self.interrupted:
+            raise KeyboardInterrupt
         return {"execution_id": self.lease["execution_id"], "attempt_id": self.lease["attempt_id"], "accepted": accepted,
                 "evidence_digest": evidence_digest, **report}
 
@@ -231,6 +243,9 @@ class _Run:
             outcome = self._work(threads)
         except _Stop as stop:
             outcome = self.stopped or stop.args
+        except KeyboardInterrupt:
+            self.interrupted = True
+            outcome = self.stopped or ("failed", "operator:interrupted")
         except Exception as error:  # silence would keep the hold and the slot although the work has ended
             outcome = self.stopped or ("failed", f"infra:supervisor_error error={type(error).__name__}")
         finally:
@@ -238,7 +253,7 @@ class _Run:
             isolated = self._end_child()
             for thread in threads:
                 if thread.ident:
-                    thread.join()
+                    thread.join(HEARTBEAT_JOIN_S)  # an answer that trickles in never times out; the report must still go
         if not isolated:
             # A terminal report is the isolation ack that frees the slot, so stay silent and let the lease lapse.
             raise RuntimeError("harness isolation could not be confirmed as ended; no report was sent")

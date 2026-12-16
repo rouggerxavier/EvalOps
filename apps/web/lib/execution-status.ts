@@ -50,6 +50,6 @@ export function uncertaintyNotes(execution: ImportedExecution, now = Date.now())
     budget.slots_active ? "O slot de paralelismo também continua retido, porque o fim do isolamento não foi confirmado." : "O slot de paralelismo foi liberado pelo relatório do runner.",
     "Nenhuma tentativa é repetida automaticamente. Repetir exige novo plano, nova admissão e orçamento disponível. Ainda não há conciliação pela interface.",
   ];
-  if (execution.status === "uncertain") return [`O desfecho não foi confirmado, mas o gasto informado de USD ${budget.known_spent_usd} foi registrado e a reserva foi liberada.`];
+  if (execution.status === "uncertain") return [`O desfecho não foi confirmado, mas o gasto informado de USD ${spend(execution)} foi registrado e a reserva foi liberada.`];
   return null;
 }

@@ -127,6 +127,23 @@ def test_api_outage_during_claim_does_not_consume_the_wall_time(tmp_path, monkey
     assert run(server, EXAMPLE, tmp_path)["status"] == "succeeded"
 
 
+@pytest.mark.parametrize("limits,heartbeats,status", [
+    ({"wall_time_s": 50}, [], "timed_out"),
+    ({"wall_time_s": 3600}, [httpx.ConnectError("down")] * 1000, "uncertain"),
+])
+def test_claim_whose_answer_was_lost_counts_the_time_from_its_first_delivery(tmp_path, monkeypatch, limits, heartbeats, status):
+    """The API may have granted the lease on the attempt that timed out."""
+    now, waited, started = runtime._now, [], time.monotonic()
+    monkeypatch.setattr(runtime, "_now", lambda: now() + sum(waited))
+    monkeypatch.setattr(runtime.time, "sleep", lambda _: waited.append(100))
+    monkeypatch.setattr(runtime.subprocess, "Popen", lambda *a, **k: pytest.fail("harness started"))
+    server = Server(EXAMPLE, **limits)
+    server.claim_errors, server.heartbeat_errors = [httpx.ReadTimeout("lost")], heartbeats
+    server.complete_errors = [http_error(409)]
+    assert run(server, EXAMPLE, tmp_path, heartbeat_s=0.1)["status"] == status
+    assert time.monotonic() - started < 30
+
+
 @pytest.mark.parametrize("change,limits,reason,cost", [
     (None, {"max_cost_usd": "0.00200000"}, "policy:max_cost_usd", "0.00150000"),
     (None, {"max_tokens": 150}, "policy:max_tokens", "0.00150000"),
@@ -160,6 +177,7 @@ def test_unsealed_manifest_fails_with_known_zero_and_never_starts_the_harness(tm
     lambda f: f["model"][0].update(text="both"), lambda f: f["model"][0].pop("cost_usd"), lambda f: f["tools"].append(f["tools"][0]),
     lambda f: f.update(turns=[]), lambda f: f.update(schema_version=2), lambda f: f["tools"][0].update(delay_ms="1"),
     lambda f: f.update(turns="two"), lambda f: f["tools"][0].update(name=1), lambda f: f["tools"][0].update(delay_ms=86_400_001), lambda f: f["model"][0].update(delay_ms=10 ** 400),
+    lambda f: f["model"][-1].update(text=None), lambda f: f["model"][-1].update(text={"a": 1}), lambda f: f["model"][0]["tool"].update(name=1), lambda f: f.update(initial_state="x" * 300_000),
     lambda f: f["turns"].append("\ud800"), lambda f: f.update(initial_state="\ud800"), lambda f: f["tools"][1].update(result={"\ud800": 1}), lambda f: f["model"][-1].update(text="\ud800"),
 ])
 def test_invalid_fixture_is_refused_before_claiming(tmp_path, change):
@@ -302,6 +320,68 @@ def test_unanswered_heartbeat_does_not_extend_the_limits(tmp_path, wall_time_s, 
     assert [row["event"] for row in events(tmp_path)].count("model_started") <= 3
 
 
+def test_silent_harness_is_killed_at_the_wall_time(tmp_path, monkeypatch):
+    harness(monkeypatch, """print('{"type": "ready", "egress": false}', flush=True)
+sys.stdin.readline()
+import time; time.sleep(60)""")
+    server, started = Server(EXAMPLE, wall_time_s=2), time.monotonic()
+    assert run(server, EXAMPLE, tmp_path)["status"] == "timed_out"
+    assert time.monotonic() - started < 30
+
+
+def test_late_heartbeat_answer_renews_the_lease_only_from_its_sending(tmp_path, monkeypatch):
+    monkeypatch.setattr(runtime.subprocess, "Popen", lambda *a, **k: pytest.fail("harness started"))
+    now, waited = runtime._now, []
+    monkeypatch.setattr(runtime, "_now", lambda: now() + sum(waited))
+    server = Server(EXAMPLE, wall_time_s=3600)
+    answer = server.heartbeat
+    def heartbeat(lease):
+        waited.append(100)
+        return answer(lease)
+    server.heartbeat = heartbeat
+    assert run(server, EXAMPLE, tmp_path)["status"] == "uncertain"
+
+
+@pytest.mark.parametrize("limit_s,ended", [(10, True), (0.1, False)])
+def test_report_waits_for_the_heartbeat_in_flight_only_for_a_while(tmp_path, monkeypatch, limit_s, ended):
+    monkeypatch.setattr(runtime, "HEARTBEAT_JOIN_S", limit_s)
+    path = write(tmp_path, lambda f: f["tools"][0].update(delay_ms=600))
+    server, answered, seen = Server(path), threading.Event(), []
+    answer, complete = server.heartbeat, server.complete
+    def heartbeat(lease):
+        if server.beats:
+            time_sleep(2)
+            answered.set()
+        return answer(lease)
+    def reporting(lease, report):
+        seen.append(answered.is_set())
+        return complete(lease, report)
+    server.heartbeat, server.complete = heartbeat, reporting
+    assert run(server, path, tmp_path, heartbeat_s=0.3)["status"] == "succeeded"
+    assert seen == [ended]
+
+
+def test_interrupted_runner_ends_the_harness_and_reports_before_leaving(tmp_path, monkeypatch):
+    original, children = runtime.subprocess.Popen, []
+    def spawn(*args, **kwargs):
+        children.append(original(*args, **kwargs))
+        return children[0]
+    monkeypatch.setattr(runtime.subprocess, "Popen", spawn)
+    def interrupt():
+        raise KeyboardInterrupt
+    when(monkeypatch, "tool_started", interrupt)
+    server = Server(EXAMPLE)
+    complete = server.complete
+    def acknowledged(lease, report):
+        assert children[0].poll() is not None
+        return complete(lease, report)
+    server.complete = acknowledged
+    with pytest.raises(KeyboardInterrupt):
+        run(server, EXAMPLE, tmp_path)
+    assert (server.reports[0]["status"], server.reports[0]["cost"]["amount_usd"]) == ("failed", "0.00150000")
+    assert server.reports[0]["exit_reason"].startswith("operator:interrupted")
+
+
 def test_host_that_slept_past_the_lease_starts_no_other_call(tmp_path, monkeypatch):
     now, slept = runtime._now, []
     monkeypatch.setattr(runtime, "_now", lambda: now() + sum(slept))
@@ -313,9 +393,10 @@ def test_host_that_slept_past_the_lease_starts_no_other_call(tmp_path, monkeypat
 
 
 @pytest.mark.skipif(not hasattr(time, "clock_gettime"), reason="needs POSIX clocks")
-def test_lease_clock_counts_the_time_the_host_slept():
+def test_lease_clock_counts_the_time_the_host_slept(monkeypatch):
     with_sleep = time.CLOCK_MONOTONIC if sys.platform == "darwin" else time.CLOCK_BOOTTIME
-    assert abs(runtime._now() - time.clock_gettime(with_sleep)) < 5
+    monkeypatch.setattr(runtime.time, "clock_gettime", lambda clock: ("clock", clock))
+    assert runtime._now() == ("clock", with_sleep)
 
 
 @pytest.mark.parametrize("event,cost", [
@@ -403,6 +484,19 @@ def test_token_replaced_by_a_delayed_duplicate_claim_is_issued_again(tmp_path):
     server.claim, server.heartbeat = claim, heartbeat
     assert run(server, EXAMPLE, tmp_path)["status"] == "succeeded"
     assert len(server.claim_keys) == 2 and len(set(server.claim_keys)) == 1
+
+
+def test_token_refused_twice_is_not_claimed_a_third_time(tmp_path, monkeypatch):
+    monkeypatch.setattr(runtime.subprocess, "Popen", lambda *a, **k: pytest.fail("harness started"))
+    server, claims = Server(EXAMPLE), []
+    server.lease["lease_ttl_s"] = 2
+    lease = server.lease
+    def claim(runner_id, *, idempotency_key):
+        claims.append(idempotency_key)
+        return lease
+    server.claim, server.heartbeat_errors = claim, [http_error(401)] * 100_000
+    assert run(server, EXAMPLE, tmp_path)["status"] == "uncertain"
+    assert len(claims) == 2
 
 
 def test_claim_answered_with_another_attempt_is_not_adopted(tmp_path, monkeypatch):

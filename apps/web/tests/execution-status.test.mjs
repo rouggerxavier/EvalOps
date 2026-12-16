@@ -29,6 +29,8 @@ test("uncertain outcome with reported cost does not claim a retained hold", () =
   const notes = uncertaintyNotes(execution("uncertain", settled), now);
   assert.match(notes.join(" "), /0\.00150000 foi registrado e a reserva foi liberada/);
   assert.equal(uncertaintyNotes(execution("succeeded", settled), now), null);
+  const simulated = { ...execution("uncertain", settled), attempts: [{ result: { cost: { state: "provided", amount_usd: "0.00150000", measurement_source: "fixture_declared" } } }] };
+  assert.match(uncertaintyNotes(simulated, now).join(" "), /USD 0\.00150000 \(simulado\) foi registrado/);
 });
 
 test("spend never turns an unreported cost into a declared one", () => {
