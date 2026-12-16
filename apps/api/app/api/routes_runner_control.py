@@ -11,6 +11,7 @@ from app.domain.tasks import execution_budget as budget
 from app.domain.tasks import runner_leases as leases
 from app.domain.tasks import service as s
 from app.domain.tasks.contracts import Contract
+from app.domain.tasks.execution_plans import dispatch_enabled
 from app.domain.tasks.runner_control import ExecutionPolicy, RunnerRegistration, authenticate_runner, policy_revision, register_runner
 from app.security import generate_api_key, hash_api_key, new_id
 from app.timestamps import server_timestamp
@@ -103,7 +104,7 @@ def create_credential(runner_id: str, payload: CredentialCreate, request: Reques
     s.audit(db, actor, runner.project_id, "runner.credential.created", f"runner:{runner.id}")
     response.headers["Cache-Control"] = "no-store"
     return {"id": row.id, "runner_id": runner.id, "key": raw, "prefix": prefix,
-            "expires_at": server_timestamp(row.expires_at).isoformat(), "credential_kind": "runner_only", "dispatch_available": False}
+            "expires_at": server_timestamp(row.expires_at).isoformat(), "credential_kind": "runner_only", "dispatch_available": dispatch_enabled(db, project)}
 
 
 @router.post("/runners/{runner_id}/credentials/{credential_id}/revoke")
@@ -126,7 +127,7 @@ def revoke_credential(runner_id: str, credential_id: str, request: Request, db: 
 def runner_capabilities(runner_id: str, request: Request, db: Session = Depends(task_db, scope="function")):
     runner, _ = authenticate_runner(db, runner_id, request.headers.get("x-evalops-runner-key"))
     return {"runner_id": runner.id, "project_id": runner.project_id, "capabilities": runner.capabilities,
-            "leases_available": True, "dispatch_available": False, "managed_sandbox": False}
+            "leases_available": True, "dispatch_available": dispatch_enabled(db, db.get(m.Project, runner.project_id)), "managed_sandbox": False}
 
 
 @router.post("/runners/{runner_id}/leases")

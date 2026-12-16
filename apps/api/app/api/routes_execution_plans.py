@@ -68,9 +68,6 @@ def execution_budget(execution_id: str, request: Request, db: Session = Depends(
     if reservation is None:
         raise HTTPException(404, "not_found")
     entries = db.query(m.ExecutionLedgerEntry).filter_by(execution_id=execution_id).order_by(m.ExecutionLedgerEntry.created_at, m.ExecutionLedgerEntry.id).all()
-    return {"execution_id": execution_id, "currency": "USD", "state": reservation.state, "slots_active": reservation.active,
-            "reserved_limit_usd": format(budget.usd(reservation.reserved_units), "f"),
-            "known_spent_usd": format(budget.usd(reservation.spent_units), "f") if reservation.spent_units is not None else None,
-            "held_usd": format(budget.usd(reservation.reserved_units if reservation.state != "settled" else 0), "f"),
+    return {"execution_id": execution_id, "currency": "USD", **budget.summary(reservation),
             "entries": [{"id": row.id, "kind": row.kind, "amount_usd": format(budget.usd(row.amount_units), "f"), "measurement_source": row.measurement_source,
                          "pricing_version": row.pricing_version} for row in entries]}

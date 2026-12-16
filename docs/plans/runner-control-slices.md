@@ -38,6 +38,12 @@ Executar manifest selado em runner externo registrado, com autorização revalid
 | 3 | Lease e terminalização | runner_control, rotas, SDK runner | attempt, lease token/expiry, heartbeat, cancel request/ack | lease único, TTL 60s/heartbeat 20s, revalidação e terminalização | duplicatas, revogação, fontes restritas, timeout, publicação tardia | incerteza não dispara nova chamada; terminal não é sobrescrito |
 | 4 | Fixture runtime e web | runner cliente, fixtures, páginas, runbook | protocolo de dois turnos e tools fake | executar sem produção, documentar isolamento declarado, exibir orçamento/uncertain | PostgreSQL/Redis dedicados, morte após gasto, cancel durante tool, egress negado, E2E 375/1280 | evidências reproduzíveis locais; piloto externo continua separado |
 
+### Estado em 2026-12-15
+
+- Fatia 1: PR #51. Fatia 2: PR #52. Fatia 3: PR #54, com ajustes nos PRs #56 (guarda de DELETE) e #57 (folga de wall time).
+- Fatia 4: `evalops runner-fixture`, telas de execução e [runbook](../runbooks/fixture-runner.md). As provas pedidas estão em `apps/api/tests/test_fixture_runtime_postgres.py` e `apps/web/e2e/fixture-runtime.spec.ts`.
+- Continuam abertos o piloto externo e os itens em "Pendente de decisão (produto)" de [leases](../ops/runner-leases.md).
+
 ## Dependencies
 
 - PR #50 e F0–F3; artefatos/retention são outra entrega e não autorizam download por URL livre.
