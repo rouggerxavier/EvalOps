@@ -2,14 +2,13 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { getAuthToken } from "@/lib/auth";
 import { getApiBaseUrl } from "@/lib/config";
-import { sanitizeApiError } from "@/lib/safe-error";
+import { REFUSED, sanitizeApiError } from "@/lib/safe-error";
 
 export const dynamic = "force-dynamic";
 
 const DOWNLOAD_STATUS_MESSAGES: Record<number, string> = {
-  404: "Arquivo de export não encontrado.",
-  409: "Export ainda em processamento. Tente novamente em instantes.",
-  410: "Export expirado. Gere um novo arquivo.",
+  404: REFUSED.exportMissing,
+  409: REFUSED.exportPending,
 };
 
 function safeFilenameToken(value: string): string {

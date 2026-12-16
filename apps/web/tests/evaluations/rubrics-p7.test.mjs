@@ -57,7 +57,7 @@ test("rubrics: batch form posts the action with labelled fields", () => {
 test("rubrics: batch action maps a down worker (503) to a clear message", () => {
   assert.match(actions, /export async function triggerEvaluationBatchAction/);
   assert.match(actions, /startsWith\("API 503"\)/);
-  assert.match(actions, /worker não está rodando/);
+  assert.match(actions, /REFUSED\.queue/);
   assert.match(api, /\/projects\/\$\{projectId\}\/evaluations\/batch/);
   assert.match(api, /\/projects\/\$\{projectId\}\/rubrics\/\$\{rubricId\}\/report/);
 });

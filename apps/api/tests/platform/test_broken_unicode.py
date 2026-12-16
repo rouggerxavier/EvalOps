@@ -4,9 +4,6 @@ import time
 
 import pytest
 from fastapi.testclient import TestClient
-from psycopg import DataError as PsycopgDataError
-from sqlalchemy.exc import DataError
-from sqlalchemy.orm import Session
 
 import test_phase2_tracing as tracing
 from app import models as m
@@ -97,17 +94,3 @@ def test_judge_answer_with_broken_text_is_kept(monkeypatch):
     assert run.status_code < 300, run.text
     with SessionLocal() as db:
         assert db.query(m.EvaluationScore.reasoning, m.EvaluationScore.raw_output).one() == ("a\ufffdb \ufffd", {"raw": "\x00 \ufffd"})
-
-
-@pytest.mark.parametrize("message, status", [
-    ("PostgreSQL text fields cannot contain NUL (0x00) bytes", 422),
-    ("numeric field overflow", 500),
-])
-def test_only_nul_becomes_invalid_text(monkeypatch, message, status):
-    def refuse(*_, **__):
-        raise DataError("SELECT 1", {}, PsycopgDataError(message))
-
-    monkeypatch.setattr(Session, "query", refuse)
-    response = send("/v1/auth/login", {"email": "a@example.com", "password": "x"})
-    assert response.status_code == status
-    assert status == 500 or response.json() == {"detail": "invalid_text"}

@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 
 import { AuthSidePanel } from "@/components/auth/AuthSidePanel";
 import { StartLink } from "@/components/marketing/StartLink";
+import { ActionForm } from "@/components/ui/ActionForm";
 import { loginAction } from "@/lib/actions/auth-actions";
 import { getSession } from "@/lib/auth";
 
@@ -11,7 +12,7 @@ export const metadata = {
   title: "Entrar - EvalOps Studio",
 };
 
-type Search = Promise<{ error?: string; email?: string; redirected?: string; password_changed?: string; session_expired?: string }>;
+type Search = Promise<{ password_changed?: string; session_expired?: string }>;
 
 export default async function LoginPage({ searchParams }: { searchParams: Search }) {
   const sp = await searchParams;
@@ -44,9 +45,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
             ) : sp?.session_expired === "1" ? (
               <p className="auth-error" role="alert">Sua sessão expirou. Entre novamente para continuar.</p>
             ) : null}
-            {sp?.error ? <p className="auth-error">{sp.error}</p> : null}
 
-            <form action={loginAction}>
+            <ActionForm action={loginAction}>
               <div className="auth-field">
                 <label htmlFor="email">Email</label>
                 <input
@@ -55,7 +55,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
                   type="email"
                   placeholder="voce@empresa.com"
                   autoComplete="email"
-                  defaultValue={sp?.email ?? ""}
                   required
                 />
               </div>
@@ -76,7 +75,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
               <button type="submit" className="mk-btn mk-btn--primary mk-btn--block mk-btn--lg">
                 Entrar <ArrowRight />
               </button>
-            </form>
+            </ActionForm>
 
             <p className="auth-foot">
               Ainda não tem workspace? <StartLink label="Crie um" />

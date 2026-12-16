@@ -445,6 +445,7 @@ def _notify_problem(db: Session, run: EvaluationRun, rubric: Rubric) -> None:
         kind, title = "warn", f"Avaliação parcial: {rubric.slug}"
     else:
         return
+    title = title[:255]  # the slug alone may fill the column, and a refusal here would lose a paid run
     # One per rubric and problem per hour: a bad batch must not bury the rest.
     recent = db.query(Notification.id).filter(
         Notification.project_id == run.project_id,

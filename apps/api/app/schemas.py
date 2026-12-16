@@ -343,7 +343,7 @@ class EvaluationRunRequest(BaseModel):
     trace_id: str
     rubric_id: str
     rubric_version: int | None = None
-    triggered_by: str = "api"
+    triggered_by: str = Field(default="api", max_length=32)
 
 
 class EvaluationBatchIn(BaseModel):
@@ -500,7 +500,7 @@ class ExperimentCreate(BaseModel):
 
 
 class ExperimentRunRequest(BaseModel):
-    triggered_by: str = "api"
+    triggered_by: str = Field(default="api", max_length=32)
 
 
 class ExperimentOut(BaseModel):

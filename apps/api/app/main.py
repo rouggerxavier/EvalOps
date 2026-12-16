@@ -8,7 +8,7 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import inspect, text
-from sqlalchemy.exc import DataError
+from sqlalchemy.exc import DataError, IntegrityError
 
 from app.api.routes import router as v1_router
 from app.api.routes_auth import router as auth_router
@@ -121,11 +121,26 @@ async def _validation_error(request: Request, exc: RequestValidationError):
 
 @app.exception_handler(DataError)
 async def _unstorable_text(request: Request, exc: DataError):
-    # PostgreSQL text cannot hold NUL; the driver refuses the statement, so nothing was saved by it.
-    if "cannot contain NUL" not in str(exc.orig):
+    # PostgreSQL text holds no NUL, and each column has a length. The statement was refused, so it saved nothing.
+    if "cannot contain NUL" in str(exc.orig):
+        detail = "invalid_text"
+    elif getattr(exc.orig, "sqlstate", None) == "22001":
+        detail = "text_too_long"
+    else:
         raise exc
-    logging.getLogger("evalops.errors").warning("NUL refused by PostgreSQL on %s %s", request.method, _route_template(request))
-    return JSONResponse(status_code=422, content={"detail": "invalid_text"})
+    logging.getLogger("evalops.errors").warning("%s refused by PostgreSQL on %s %s", detail, request.method, _route_template(request))
+    return JSONResponse(status_code=422, content={"detail": detail})
+
+
+@app.exception_handler(IntegrityError)
+async def _lost_race(request: Request, exc: IntegrityError):
+    # Routes look for a repeated name before saving. Of two requests at the same moment, the second only fails here.
+    if getattr(exc.orig, "sqlstate", None) != "23505" and "UNIQUE constraint failed" not in str(exc.orig):
+        raise exc
+    # The PostgreSQL message holds the values, so only the name of the constraint goes to the log.
+    broken = exc.orig.diag.constraint_name if hasattr(exc.orig, "diag") else exc.orig
+    logging.getLogger("evalops.errors").warning("%s refused a repeated value on %s %s", broken, request.method, _route_template(request))
+    return JSONResponse(status_code=409, content={"detail": "resource_conflict"})
 
 
 def _route_template(request: Request) -> str | None:

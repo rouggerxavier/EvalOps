@@ -2413,7 +2413,7 @@ button { cursor: pointer; }
 .auth-attrib { color: var(--fg-3); font-size: 13px; }
 .auth-attrib strong { color: var(--fg-1); font-weight: 600; }
 
-.auth-error {
+.auth-error, .auth-pane__form .ops-flash--error {
   margin: 0 0 16px;
   padding: 10px 12px;
   border-radius: var(--radius-md);
@@ -2422,6 +2422,7 @@ button { cursor: pointer; }
   color: var(--fg-1);
   font-size: 13px;
 }
+.auth-pane__form .ops-flash--error { margin: 16px 0 0; }
 
 /* /app entrypoint */
 .entrypoint {
