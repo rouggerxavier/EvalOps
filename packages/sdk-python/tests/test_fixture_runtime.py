@@ -400,7 +400,7 @@ def test_interrupt_while_the_harness_starts_sends_no_report(tmp_path, monkeypatc
 def test_interrupt_is_not_hidden_by_an_api_that_is_down(tmp_path, monkeypatch):
     def interrupt():
         raise KeyboardInterrupt
-    when(monkeypatch, "tool_started", interrupt)
+    when(monkeypatch, "started", interrupt)
     server = Server(EXAMPLE)
     server.lease["lease_ttl_s"] = 2
     server.complete_errors = [httpx.ConnectError("down")] * 1000
