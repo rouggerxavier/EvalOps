@@ -9,10 +9,12 @@ from app.models import Organization, Project, User, Membership, Trace, utcnow
 from app.security import hash_password, create_access_token, new_id
 
 from datetime import datetime, timezone, timedelta
+from pathlib import Path
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-TEST_DATABASE_URL = "sqlite:///./test_phase11.db"
+# Sits next to the per-process database from conftest.py, so parallel workers never share it.
+TEST_DATABASE_URL = engine.url.set(database=str(Path(engine.url.database).with_name("test_phase11.db")))
 test_engine = create_engine(TEST_DATABASE_URL, connect_args={"check_same_thread": False})
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
 

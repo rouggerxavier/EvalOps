@@ -8,15 +8,29 @@ updates:
     directory: /apps/web
     schedule:
       interval: monthly
+    ignore:
+      # Types follow the Node.js 22 runtime of the dashboard.
+      - dependency-name: "@types/node"
+        versions: [">=23"]
   - package-ecosystem: pip
     directories:
       - /apps/api
       - /packages/sdk-python
     schedule:
       interval: monthly
+    ignore:
+      # arq 0.28.0 requires redis<6.
+      - dependency-name: redis
+        versions: [">=6"]
   - package-ecosystem: docker
     directories:
       - /apps/api
       - /apps/web
     schedule:
       interval: monthly
+    ignore:
+      # The supported runtimes are Python 3.12 and Node.js 22. CI tests only these.
+      - dependency-name: python
+        versions: [">=3.13"]
+      - dependency-name: node
+        versions: [">=23"]
