@@ -43,6 +43,8 @@ class Organization(Base):
     slug: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     membership_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # Set when its deletion is accepted: from then on nobody reaches the organization.
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Membership(Base):
@@ -320,6 +322,8 @@ class EvaluationRun(Base):
 
 class EvaluationScore(Base):
     __tablename__ = "evaluation_scores"
+    # Without it, deleting each evaluator scans every tenant's scores.
+    __table_args__ = (Index("ix_evaluation_scores_evaluator_row_id", "evaluator_row_id"),)
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     run_id: Mapped[str] = mapped_column(ForeignKey("evaluation_runs.id", ondelete="CASCADE"), index=True)
@@ -546,9 +550,33 @@ class UsageCounter(Base):
     tokens_ingested: Mapped[int] = mapped_column(Integer, default=0)
     # Judge-budget spend of trace replays (reserved at enqueue, settled by the worker); server-only.
     replay_cost_usd: Mapped[float] = mapped_column(Numeric(12, 6), default=0, server_default="0")
-    # Known cost of evaluation runs deleted by trace retention, in the month each run was created; server-only.
+    # Known cost of evaluation and experiment runs already deleted, in the month each run was created; server-only.
     purged_evaluation_cost_usd: Mapped[float] = mapped_column(Numeric(12, 6), default=0, server_default="0")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class DeletionJob(Base):
+    """An accepted project or organization deletion (D3). Outlives the target, so it holds only IDs, dates and counts."""
+    __tablename__ = "deletion_jobs"
+    __table_args__ = (
+        CheckConstraint("scope IN ('project','organization')", name="ck_deletion_jobs_scope"),
+        CheckConstraint("status IN ('requested','running','blocked','cancelled','completed')", name="ck_deletion_jobs_status"),
+        # One deletion per target; a cancelled one may be requested again.
+        Index("uq_deletion_jobs_target", "target_id", unique=True,
+              sqlite_where=text("status <> 'cancelled'"), postgresql_where=text("status <> 'cancelled'")),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    scope: Mapped[str] = mapped_column(String(16))
+    target_id: Mapped[str] = mapped_column(String(64))
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), index=True)
+    requested_by: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(16), default="requested")
+    reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    deleted_rows: Mapped[int] = mapped_column(BigInteger, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class AuditLog(Base):
@@ -608,6 +636,7 @@ class EvaluationSamplingJob(Base):
     __table_args__ = (
         ForeignKeyConstraint(["rubric_id", "rubric_version"], ["rubric_versions.rubric_id", "rubric_versions.version"], ondelete="RESTRICT"),
         Index("ix_sampling_jobs_dispatch", "status", "next_attempt_at"),
+        Index("ix_sampling_jobs_rubric_version", "rubric_id", "rubric_version"),
     )
 
     trace_id: Mapped[str] = mapped_column(ForeignKey("traces.id", ondelete="CASCADE"), primary_key=True)
@@ -685,6 +714,8 @@ class Prediction(Base):
     __table_args__ = (
         ForeignKeyConstraint(["set_id", "snapshot_id"], ["prediction_sets.id", "prediction_sets.snapshot_id"]),
         ForeignKeyConstraint(["snapshot_id", "sample_id"], ["snapshot_items.snapshot_id", "snapshot_items.sample_id"]),
+        # Without it, deleting each snapshot item scans every tenant's predictions.
+        Index("ix_predictions_snapshot_sample", "snapshot_id", "sample_id"),
     )
     set_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     sample_id: Mapped[str] = mapped_column(String(255), primary_key=True)
@@ -1028,3 +1059,4 @@ class ExecutionReconciliation(Base):
 
 from app.domain.tasks.immutability import register as _register_task_immutability
 _register_task_immutability(Base.metadata)
+from app.domain.services import closed_target_guard as _closed_target_guard  # noqa: E402,F401  (registers the flush guard)

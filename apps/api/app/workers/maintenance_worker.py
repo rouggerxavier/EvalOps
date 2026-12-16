@@ -9,7 +9,7 @@ from collections.abc import Callable
 from datetime import datetime, timezone, tzinfo
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from app.maintenance.cleanup import _totals, cleanup_expired_traces, run_expired_rows
+from app.maintenance.cleanup import _totals, cleanup_deletions, cleanup_expired_traces, run_expired_rows
 
 logger = logging.getLogger("evalops.worker.maintenance")
 
@@ -55,6 +55,7 @@ def _cleanup(db_factory, should_stop: Callable[[], bool] = lambda: False) -> dic
                     break
             # Pages through its own windows and commits per trace: skipped traces do not end this pass.
             summaries.append(cleanup_expired_traces(db, now=now, dry_run=False, should_stop=should_stop))
+            summaries.append(cleanup_deletions(db, dry_run=False, should_stop=should_stop))
     except Exception as exc:
         # The job may be gone by now, so its result cannot be the only report.
         logger.error("maintenance.cron_failed error=%s", type(exc).__name__, extra={"event": "maintenance.cron_failed"})

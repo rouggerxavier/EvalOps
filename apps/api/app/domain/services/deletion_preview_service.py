@@ -1,7 +1,7 @@
 """Read-only inventories. Queries deliberately select counts, IDs and cost fields only."""
 from collections import defaultdict
 from datetime import timezone
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 
 from sqlalchemy import extract, func, or_
 from sqlalchemy.orm import Session
@@ -11,6 +11,7 @@ from app.db import Base
 from app.api.schemas_deletion_preview import (
     DeletionCost, DeletionDependency, DeletionMembership, DeletionPreview,
 )
+from app.domain.services.deletion_service import kept_counts, pending, variant_costs
 from app.domain.services.sampling_service import TERMINAL_STATUSES as SAMPLING_TERMINAL
 from app.domain.tasks.execution_budget import usd
 from app.domain.tasks.immutability import PROTECTED, statements as immutability_statements
@@ -20,7 +21,7 @@ from app.domain.tasks.immutability import PROTECTED, statements as immutability_
 DELETE_GUARDED = sorted({sql.split(" ON ")[1].split()[0] for sql in immutability_statements("sqlite") if "BEFORE DELETE" in sql})
 
 LIMITATIONS = [
-    "execution_contract_not_approved", "concurrent_changes_can_change_inventory",
+    "concurrent_changes_can_change_inventory",
     "file_references_not_filesystem_verification", "unknown_costs_are_not_zero",
 ]
 
@@ -58,16 +59,8 @@ def _costs(db: Session, projects) -> list[DeletionCost]:
         if created_at.tzinfo is not None:
             created_at = created_at.astimezone(timezone.utc)
         bucket = totals[created_at.strftime("%Y-%m")]
-        unknown = not isinstance(variants, dict) or not variants
-        for metrics in variants.values() if not unknown else ():
-            try:
-                value = Decimal(str(metrics["total_cost_usd"]))
-                if not value.is_finite() or value < 0:
-                    raise ValueError("invalid_cost")
-            except (KeyError, TypeError, ValueError, InvalidOperation):
-                unknown = True
-            else:
-                bucket[0] += value
+        known, unknown = variant_costs(variants)
+        bucket[0] += known
         bucket[1] += unknown  # at most one unknown record per run
     result.extend(DeletionCost(period=period, source="experiment_variant_records",
         known_cost_usd=total, unknown_cost_records=unknown) for period, (total, unknown) in sorted(totals.items()))
@@ -135,7 +128,7 @@ def content_preview(db: Session, *, scope: str, target_id: str, organization_id:
         ("unrevoked_runner_credentials", m.RunnerCredential, m.RunnerCredential.revoked_at.is_(None)),
     ):
         counts[key] = _count(db, model, in_scope(model) & predicate)
-    dependencies = [DeletionDependency(code="execution_contract_not_approved", count=1)]
+    dependencies = []
     for code, model, predicate in (
         ("rubric_evaluation_references", m.EvaluationRun, m.EvaluationRun.rubric_id.in_(rubrics)),
         ("evaluator_score_references", m.EvaluationScore, m.EvaluationScore.evaluator_row_id.in_(evaluators)),
@@ -191,7 +184,6 @@ def content_preview(db: Session, *, scope: str, target_id: str, organization_id:
                 DeletionCost(period=period, source="organization_replay_counter", known_cost_usd=replay),
                 DeletionCost(period=period, source="organization_purged_evaluation_counter", known_cost_usd=purged),
             ])
-        dependencies.append(DeletionDependency(code="organization_finance_audit_policy_unresolved", count=1))
         invitations = _count(db, m.OrganizationInvitation, (m.OrganizationInvitation.organization_id == organization_id)
                              & m.OrganizationInvitation.status.in_(["pending", "sending"]))
         if invitations:
@@ -227,7 +219,9 @@ def content_preview(db: Session, *, scope: str, target_id: str, organization_id:
                         (f"{scope}_delete_blocked_by_ledger", ledger), *references):
         if count:
             dependencies.append(DeletionDependency(code=code, count=count))
-    return DeletionPreview(scope=scope, target_id=target_id, resource_counts=counts, api_keys=api_keys,
+    return DeletionPreview(scope=scope, target_id=target_id, execution_available=True, resource_counts=counts, api_keys=api_keys,
+        pending=[DeletionDependency(code=code, count=count) for code, count in pending(db, projects)],
+        kept_counts=kept_counts(db, projects, organization_id if scope == "organization" else None),
         managed_file_references=files, dependencies=dependencies, known_costs=costs,
         excluded_scopes=excluded, limitations=LIMITATIONS + ["cost_sources_overlap_do_not_sum", "period_uses_record_created_at_utc",
                                                              "execution_reserved_units_are_not_costs"])

@@ -2,14 +2,14 @@ import Link from "next/link";
 import { GitBranch, HelpCircle, Plus } from "lucide-react";
 
 import { AuthRequiredPanel } from "@/components/AuthRequiredPanel";
+import { ActionForm } from "@/components/ActionForm";
 import { createPromptAction, createPromptVersionAction } from "@/lib/actions";
 import { getPromptUsage, getPromptVersions, getPrompts, hasAuthToken, resolveProject } from "@/lib/api";
-import { safeErrorMessage } from "@/lib/safe-error";
 import type { Prompt, PromptUsage, PromptVersion } from "@/lib/types";
 
 type Props = {
   params: Promise<{ org: string; project: string }>;
-  searchParams: Promise<{ prompt?: string; created?: string; versioned?: string; error?: string }>;
+  searchParams: Promise<{ prompt?: string; created?: string; versioned?: string }>;
 };
 
 function relTime(iso: string): string {
@@ -102,7 +102,6 @@ export default async function PromptsPage({ params, searchParams }: Props) {
   const previous = selectedVersions[selectedVersions.length - 2] ?? null;
   const usage = selected ? usageByPrompt.get(selected.id) ?? null : null;
   const baseUrl = `/o/${org}/p/${project}/prompts`;
-  const errorMessage = qp.error ? safeErrorMessage(qp.error, "Falha ao salvar prompt.") : null;
   const successMessage = qp.created ? "Prompt criado." : qp.versioned ? "Nova versão publicada." : null;
 
   return (
@@ -116,7 +115,7 @@ export default async function PromptsPage({ params, searchParams }: Props) {
         </div>
         {canWrite ? <details className="ops-create" open={prompts.length === 0}>
           <summary className="btn btn--sm btn--primary"><Plus size={12} /> Novo prompt</summary>
-          <form action={createPromptAction} className="ops-form">
+          <ActionForm action={createPromptAction} className="ops-form">
             <input type="hidden" name="org" value={org} />
             <input type="hidden" name="project" value={project} />
             <input type="hidden" name="project_id" value={resolved.project_id} />
@@ -143,11 +142,10 @@ export default async function PromptsPage({ params, searchParams }: Props) {
               <textarea name="metadata_json" rows={2} defaultValue="{}" />
             </label>
             <button type="submit" className="btn btn--sm btn--primary">Criar prompt</button>
-          </form>
+          </ActionForm>
         </details> : null}
       </header>
 
-      {errorMessage && <div className="ops-flash ops-flash--error" role="alert">{errorMessage}</div>}
       {successMessage && <div className="ops-flash ops-flash--success" role="status">{successMessage}</div>}
 
       {selected ? (
@@ -187,7 +185,7 @@ export default async function PromptsPage({ params, searchParams }: Props) {
                 {selectedVersions.length > 0 && (
                   canWrite ? <details className="ops-create ops-create--version" id="prompt-version">
                     <summary className="btn btn--sm"><GitBranch size={12} /> Nova versão</summary>
-                    <form action={createPromptVersionAction} className="ops-form">
+                    <ActionForm key={selected.id} action={createPromptVersionAction} className="ops-form">
                       <input type="hidden" name="org" value={org} />
                       <input type="hidden" name="project" value={project} />
                       <input type="hidden" name="prompt_id" value={selected.id} />
@@ -204,7 +202,7 @@ export default async function PromptsPage({ params, searchParams }: Props) {
                         <textarea name="metadata_json" rows={3} defaultValue={JSON.stringify(latest?.metadata ?? {}, null, 2)} />
                       </label>
                       <button type="submit" className="btn btn--sm btn--primary">Publicar versão</button>
-                    </form>
+                    </ActionForm>
                   </details> : null
                 )}
               </header>

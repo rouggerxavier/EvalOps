@@ -46,7 +46,7 @@ from sqlalchemy.orm import Session
 
 from app.config import exports_dir
 from app.domain.services import trace_retention_service as retention
-from app.models import ExportJob, PasswordReset, Project, RevokedToken
+from app.models import DeletionJob, ExportJob, PasswordReset, Project, RevokedToken
 
 logger = logging.getLogger("evalops.maintenance")
 
@@ -55,7 +55,8 @@ TARGET_REVOKED_TOKENS = "revoked-tokens"
 TARGET_EXPORTS = "exports"
 TARGET_PASSWORD_RESETS = "password-resets"
 TARGET_TRACE_RETENTION = "trace-retention"
-TARGET_CHOICES = (TARGET_ALL, TARGET_REVOKED_TOKENS, TARGET_EXPORTS, TARGET_PASSWORD_RESETS, TARGET_TRACE_RETENTION)
+TARGET_DELETIONS = "deletions"
+TARGET_CHOICES = (TARGET_ALL, TARGET_REVOKED_TOKENS, TARGET_EXPORTS, TARGET_PASSWORD_RESETS, TARGET_TRACE_RETENTION, TARGET_DELETIONS)
 MAX_REPORTED_IDS = 100
 
 
@@ -355,6 +356,43 @@ def cleanup_expired_traces(session: Session, *, now: datetime | None = None,
     return summary
 
 
+def cleanup_deletions(session: Session, *, dry_run: bool = True, limit: int | None = None,
+                      should_stop: Callable[[], bool] = lambda: False) -> CleanupSummary:
+    """Finish the project and organization deletions owners already confirmed, blocked ones included.
+
+    The worker does this every minute, except for blocked ones; here is the daily retry and the way without a
+    worker. ``limit`` bounds the deletions, not their rows. A blocked one counts as ``skipped_unsafe``.
+    """
+    from app.domain.services.deletion_service import due_deletions, run_deletion  # it uses this module
+
+    summary = CleanupSummary(target="deletions", dry_run=dry_run)
+    due = due_deletions(session, include_blocked=True)[:limit]
+    summary.scanned = len(due)
+    for deletion_id in due if not dry_run else ():
+        if should_stop():
+            break
+        rows = session.query(DeletionJob.deleted_rows).filter(DeletionJob.id == deletion_id)
+        before = rows.scalar() or 0
+        try:
+            status = run_deletion(session, deletion_id, should_stop)
+        except SQLAlchemyError as exc:
+            session.rollback()
+            summary.errors += 1
+            logger.error("maintenance.cleanup.deletion_failed deletion_id=%s error=%s", deletion_id, type(exc).__name__,
+                         extra={"event": "maintenance.cleanup.deletion_failed"})
+            continue
+        summary.deleted_rows += (rows.scalar() or 0) - before
+        session.rollback()
+        if status == "blocked":
+            summary.skipped_unsafe += 1
+            summary.unsafe_ids.append(deletion_id)
+        elif status == "running":
+            summary.skipped_busy += 1
+    logger.info("maintenance.cleanup.deletions %s", json.dumps(summary.as_dict(), sort_keys=True),
+                extra={"event": "maintenance.cleanup.deletions"})
+    return summary
+
+
 def run_expired_rows(
     session: Session,
     *,
@@ -392,6 +430,7 @@ def run_all(
     return [
         *run_expired_rows(session, now=moment, dry_run=dry_run, limit=limit),
         cleanup_expired_traces(session, now=moment, dry_run=dry_run, limit=limit),
+        cleanup_deletions(session, dry_run=dry_run, limit=limit),
     ]
 
 
@@ -428,6 +467,8 @@ def run_target(
         ]
     if target == TARGET_TRACE_RETENTION:
         return [cleanup_expired_traces(session, now=moment, dry_run=dry_run, limit=limit)]
+    if target == TARGET_DELETIONS:
+        return [cleanup_deletions(session, dry_run=dry_run, limit=limit)]
     raise ValueError(f"unknown cleanup target: {target}")
 
 
@@ -502,7 +543,7 @@ def _print_summary(payload: dict, *, stream) -> None:
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m app.maintenance.cleanup",
-        description="Delete expired tokens, resets, exports and traces past their project's retention.",
+        description="Delete expired tokens, resets, exports and traces past their project's retention; finish confirmed deletions.",
     )
     # Dry-run is the default; deletion requires an explicit --apply so an
     # accidental invocation can never destroy data.
@@ -527,7 +568,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--limit",
         type=int,
         default=None,
-        help="Maximum rows to scan per selected target; for trace-retention, maximum traces to remove.",
+        help="Maximum rows to scan per selected target; for trace-retention, maximum traces to remove; for deletions, maximum deletions to advance.",
     )
     parser.add_argument(
         "--json",

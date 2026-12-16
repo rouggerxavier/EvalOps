@@ -92,7 +92,7 @@ def authenticate_runner(db, runner_id, raw):
     now = datetime.now(timezone.utc)
     project = db.get(m.Project, runner.project_id)
     owner = db.get(m.Membership, (runner.owner_user_id, project.organization_id)) if project else None
-    if (key is None or server_timestamp(key.expires_at) <= now or runner.disabled_at
+    if (key is None or server_timestamp(key.expires_at) <= now or runner.disabled_at or project.archived_at
             or owner is None or owner.role != "owner"):
         raise HTTPException(401, "unauthorized")
     return runner, key

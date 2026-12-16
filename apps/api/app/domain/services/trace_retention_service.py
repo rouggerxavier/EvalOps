@@ -112,8 +112,23 @@ def _touches_other_owners(db: Session, trace, project: Project, runs) -> bool:
     ))
 
 
-def _delete_trace(db: Session, trace, run_ids: list[str]) -> None:
+def delete_trace_rows(db: Session, trace_ids: list[str], run_ids: list[str]) -> int:
     """Children first, explicitly: SQLite only cascades when foreign keys are switched on."""
+    spans = select(Span.id).where(Span.trace_id.in_(trace_ids))
+    return sum(db.execute(delete(model).where(condition), execution_options={"synchronize_session": False}).rowcount
+               for model, condition in (
+        (Event, Event.span_id.in_(spans)),
+        (EvaluationScore, EvaluationScore.run_id.in_(run_ids)),
+        (EvaluationSamplingJob, EvaluationSamplingJob.trace_id.in_(trace_ids)),
+        (EvaluationRun, EvaluationRun.trace_id.in_(trace_ids)),
+        (HumanFeedback, HumanFeedback.trace_id.in_(trace_ids)),
+        (TraceFlag, TraceFlag.trace_id.in_(trace_ids)),
+        (Span, Span.trace_id.in_(trace_ids)),
+        (Trace, Trace.id.in_(trace_ids)),
+    ))
+
+
+def _delete_trace(db: Session, trace, run_ids: list[str]) -> None:
     if run_ids:  # only evaluations write trace notifications
         # Locked in id order, like "mark as read", so the two cannot deadlock.
         notifications = db.scalars(select(Notification.id).where(
@@ -121,18 +136,7 @@ def _delete_trace(db: Session, trace, run_ids: list[str]) -> None:
             or_(Notification.meta["trace_id"].as_string() == trace.id, Notification.meta["run_id"].as_string().in_(run_ids)),
         ).order_by(Notification.id).with_for_update()).all()
         db.execute(delete(Notification).where(Notification.id.in_(notifications)), execution_options={"synchronize_session": False})
-    spans = select(Span.id).where(Span.trace_id == trace.id)
-    for model, condition in (
-        (Event, Event.span_id.in_(spans)),
-        (EvaluationScore, EvaluationScore.run_id.in_(run_ids)),
-        (EvaluationSamplingJob, EvaluationSamplingJob.trace_id == trace.id),
-        (EvaluationRun, EvaluationRun.trace_id == trace.id),
-        (HumanFeedback, HumanFeedback.trace_id == trace.id),
-        (TraceFlag, TraceFlag.trace_id == trace.id),
-        (Span, Span.trace_id == trace.id),
-        (Trace, Trace.id == trace.id),
-    ):
-        db.execute(delete(model).where(condition), execution_options={"synchronize_session": False})
+    delete_trace_rows(db, [trace.id], run_ids)
 
 
 def _runs(db: Session, trace_id: str):

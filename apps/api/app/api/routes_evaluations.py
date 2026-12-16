@@ -196,7 +196,7 @@ async def trigger_evaluation_batch(
         organization_id=project.organization_id,
         target_type="rubric",
         target_id=rubric.id,
-        payload={"rubric_version": version.version, "enqueued": len(trace_ids), "batch": payload.batch},
+        payload={"project_id": project.id, "rubric_version": version.version, "enqueued": len(trace_ids), "batch": payload.batch},
     )
     db.commit()
     return {"enqueued": len(trace_ids), "rubric_version": version.version, "trace_ids": trace_ids}

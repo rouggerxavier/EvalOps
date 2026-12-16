@@ -2,6 +2,7 @@
 import { useActionState, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 import type { TaskEvaluation } from "@/lib/task-types";
+import { keepOnError } from "@/lib/keep-on-error";
 import { compareRegression } from "./actions";
 
 function Submit() {
@@ -12,7 +13,7 @@ export function ComparisonForm({ org, project, evaluations }: { org: string; pro
   const [state, action] = useActionState(compareRegression, {});
   const [operation, setOperation] = useState("");
   useEffect(() => setOperation(crypto.randomUUID()), []);
-  return <form action={action} className="form-stack">
+  return <form action={action} onReset={keepOnError(state)} className="form-stack">
     <input type="hidden" name="org" value={org} /><input type="hidden" name="project" value={project} /><input type="hidden" name="operation" value={operation} />
     <label>Baseline<select name="baseline" required><option value="">Selecione</option>{evaluations.map(row => <option key={row.id} value={row.id}>{row.id}</option>)}</select></label>
     <label>Candidato<select name="candidate" required><option value="">Selecione</option>{evaluations.map(row => <option key={row.id} value={row.id}>{row.id}</option>)}</select></label>

@@ -46,6 +46,7 @@ test("settings non-admin reads members without fetching administrative configura
       "@/lib/auth": { getSession: async () => ({ user: { id: "self" } }) },
       "./membership-management": { MembershipManagement: (props) => { management = props; return React.createElement("p", null, "Membros"); } },
       "./trace-retention": { TraceRetention: () => assert.fail("retention offered without permission") },
+      "./deletion": { Deletion: () => assert.fail("deletion offered without permission") },
     });
     const html = render(await Page({ params, searchParams: Promise.resolve({}) }));
     assert.equal(management.canAdmin, false); assert.equal(management.memberCursor, "next");
@@ -77,6 +78,7 @@ test("viewer sees prompt content without creation affordances", async () => {
     const { default: Page } = loadTs("app/o/[org]/p/[project]/prompts/page.tsx", {
       "@/lib/api": { hasAuthToken: async () => true, resolveProject: async () => resolved(permissions), getPrompts: async () => ({ data: [] }) },
       "@/lib/actions": { createPromptAction: "/create" },
+      "@/components/ActionForm": { ActionForm: "form" },
     });
     const html = render(await Page({ params, searchParams: Promise.resolve({}) }));
     assert.match(html, /Prompts/); assert.equal(html.includes("Novo prompt"), permissions.includes("write")); assert.equal(html.includes('action="/create"'), permissions.includes("write"));

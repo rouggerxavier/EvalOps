@@ -142,7 +142,7 @@ export async function deleteApiKeyAction(formData: FormData): Promise<void> {
   redirectWithMessage(path, errorMsg ? { error: errorMsg } : { deleted: "1" });
 }
 
-export async function createRubricAction(formData: FormData): Promise<void> {
+export async function createRubricAction(_previous: { error?: string }, formData: FormData): Promise<{ error?: string }> {
   const org = String(formData.get("org") ?? "");
   const project = String(formData.get("project") ?? "");
   const projectId = String(formData.get("project_id") ?? "");
@@ -150,21 +150,20 @@ export async function createRubricAction(formData: FormData): Promise<void> {
   const section = String(formData.get("redirect_section") ?? "rubrics");
   const path = projectPath(org, project, section);
 
-  let errorMsg: string | null = null;
   let ignored: string[] = [];
   try {
     ignored = (await createRubric(projectId, yamlSource)).ignored_fields ?? [];
     revalidatePath(path);
   } catch (error) {
-    errorMsg = messageFromActionError(error, "Failed to create rubric");
+    return { error: messageFromActionError(error, "Failed to create rubric") };
   }
   redirectWithMessage(
     path,
-    errorMsg ? { error: errorMsg } : { created: "1", ...(ignored.length ? { ignored: ignored.join(",") } : {}) },
+    { created: "1", ...(ignored.length ? { ignored: ignored.join(",") } : {}) },
   );
 }
 
-export async function createRubricVersionAction(formData: FormData): Promise<void> {
+export async function createRubricVersionAction(_previous: { error?: string }, formData: FormData): Promise<{ error?: string }> {
   const org = String(formData.get("org") ?? "");
   const project = String(formData.get("project") ?? "");
   const rubricId = String(formData.get("rubric_id") ?? "");
@@ -172,17 +171,16 @@ export async function createRubricVersionAction(formData: FormData): Promise<voi
   const section = String(formData.get("redirect_section") ?? "rubrics");
   const path = projectPath(org, project, section);
 
-  let errorMsg: string | null = null;
   let ignored: string[] = [];
   try {
     ignored = (await createRubricVersion(rubricId, yamlSource)).ignored_fields ?? [];
     revalidatePath(path);
   } catch (error) {
-    errorMsg = messageFromActionError(error, "Failed to create rubric version");
+    return { error: messageFromActionError(error, "Failed to create rubric version") };
   }
   redirectWithMessage(
     path,
-    errorMsg ? { error: errorMsg } : { versioned: "1", ...(ignored.length ? { ignored: ignored.join(",") } : {}) },
+    { versioned: "1", ...(ignored.length ? { ignored: ignored.join(",") } : {}) },
   );
 }
 
@@ -270,7 +268,7 @@ export async function triggerEvaluationFromOverviewAction(formData: FormData): P
   redirectWithMessage(path, errorMsg ? { error: errorMsg } : { evaluation: "1" });
 }
 
-export async function publishRubricAction(formData: FormData): Promise<void> {
+export async function publishRubricAction(_previous: { error?: string }, formData: FormData): Promise<{ error?: string }> {
   const org = String(formData.get("org") ?? "");
   const project = String(formData.get("project") ?? "");
   const rubricId = String(formData.get("rubric_id") ?? "");
@@ -278,17 +276,16 @@ export async function publishRubricAction(formData: FormData): Promise<void> {
   const section = String(formData.get("redirect_section") ?? "rubrics");
   const path = projectPath(org, project, section);
 
-  let errorMsg: string | null = null;
   try {
     await createRubricVersion(rubricId, yamlSource);
     revalidatePath(path);
   } catch (error) {
-    errorMsg = messageFromActionError(error, "Failed to publish rubric");
+    return { error: messageFromActionError(error, "Failed to publish rubric") };
   }
-  redirectWithMessage(path, errorMsg ? { error: errorMsg } : { published: "1" });
+  redirectWithMessage(path, { published: "1" });
 }
 
-export async function createPromptAction(formData: FormData): Promise<void> {
+export async function createPromptAction(_previous: { error?: string }, formData: FormData): Promise<{ error?: string }> {
   const org = String(formData.get("org") ?? "");
   const project = String(formData.get("project") ?? "");
   const projectId = String(formData.get("project_id") ?? "");
@@ -299,7 +296,6 @@ export async function createPromptAction(formData: FormData): Promise<void> {
   const metadataRaw = String(formData.get("metadata_json") ?? "{}");
   const path = projectPath(org, project, "prompts");
 
-  let errorMsg: string | null = null;
   try {
     await createPrompt(projectId, {
       slug,
@@ -311,12 +307,12 @@ export async function createPromptAction(formData: FormData): Promise<void> {
     });
     revalidatePath(path);
   } catch (error) {
-    errorMsg = messageFromActionError(error, "Failed to create prompt");
+    return { error: messageFromActionError(error, "Failed to create prompt") };
   }
-  redirectWithMessage(path, errorMsg ? { error: errorMsg } : { created: "1" });
+  redirectWithMessage(path, { created: "1" });
 }
 
-export async function createPromptVersionAction(formData: FormData): Promise<void> {
+export async function createPromptVersionAction(_previous: { error?: string }, formData: FormData): Promise<{ error?: string }> {
   const org = String(formData.get("org") ?? "");
   const project = String(formData.get("project") ?? "");
   const promptId = String(formData.get("prompt_id") ?? "");
@@ -325,7 +321,6 @@ export async function createPromptVersionAction(formData: FormData): Promise<voi
   const metadataRaw = String(formData.get("metadata_json") ?? "{}");
   const path = projectPath(org, project, "prompts");
 
-  let errorMsg: string | null = null;
   try {
     await createPromptVersion(promptId, {
       template,
@@ -335,9 +330,9 @@ export async function createPromptVersionAction(formData: FormData): Promise<voi
     });
     revalidatePath(path);
   } catch (error) {
-    errorMsg = messageFromActionError(error, "Failed to create prompt version");
+    return { error: messageFromActionError(error, "Failed to create prompt version") };
   }
-  redirectWithMessage(path, errorMsg ? { error: errorMsg } : { versioned: "1" });
+  redirectWithMessage(path, { versioned: "1" });
 }
 
 export async function createDatasetAction(formData: FormData): Promise<void> {

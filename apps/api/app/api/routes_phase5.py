@@ -274,7 +274,7 @@ def create_prompt_version(
         actor_user_id=user.id,
         target_type="prompt_version",
         target_id=row.id,
-        payload={"prompt_id": prompt.id, "version": version_num},
+        payload={"project_id": prompt.project_id, "prompt_id": prompt.id, "version": version_num},
     )
     db.commit()
     db.refresh(row)

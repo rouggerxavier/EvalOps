@@ -35,7 +35,7 @@ def organization_lock(db: Session, org_id: str):
                 org = query.one()
         else:
             org = query.with_for_update(nowait=True).one_or_none()
-        if org is None:
+        if org is None or org.archived_at is not None:
             raise HTTPException(status_code=404, detail="not_found")
         # Previously loaded memberships/users must never authorize a mutation.
         db.expire_all()
@@ -108,7 +108,9 @@ def compensate_enqueue(db: Session, org_id: str, invitation_id: str) -> bool:
 def accept_invitation(db: Session, actor_id: str, token: str) -> dict:
     invalid = HTTPException(status_code=400, detail="invalid_invitation")
     digest = token_digest(token)
-    org_id = db.query(OrganizationInvitation.organization_id).filter_by(token_hash=digest).scalar()
+    org_id = db.query(OrganizationInvitation.organization_id).join(
+        Organization, Organization.id == OrganizationInvitation.organization_id,
+    ).filter(OrganizationInvitation.token_hash == digest, Organization.archived_at.is_(None)).scalar()
     if org_id is None:
         raise invalid
     with organization_lock(db, org_id) as org:

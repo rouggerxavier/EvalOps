@@ -71,15 +71,7 @@ def _judge_spent_this_month(project_id: str, db: Session) -> float:
     end = (start + timedelta(days=32)).replace(day=1)
     org_id = db.query(Project.organization_id).filter(Project.id == project_id).scalar_subquery()
     org_projects = db.query(Project.id).filter(Project.organization_id == org_id).scalar_subquery()
-    runs = db.query(func.sum(EvaluationRun.cost_usd)).filter(
-        EvaluationRun.project_id.in_(org_projects), EvaluationRun.created_at >= start, EvaluationRun.created_at < end,
-    ).scalar_subquery()
-    # The org's monthly counter holds replays (provider calls on platform keys) and runs deleted by trace retention.
-    booked = db.query(UsageCounter.replay_cost_usd + UsageCounter.purged_evaluation_cost_usd).filter(
-        UsageCounter.organization_id == org_id, UsageCounter.period == current_period(now),
-    ).scalar_subquery()
-    # One statement, one snapshot: a purge moving cost between the two is never missed nor counted twice.
-    spent, booked_cost = db.query(runs, booked).one()
+    # Before the booked costs: a project deletion moving experiment cost in between counts it twice, never zero times.
     # shortcut: a run stopped mid-way keeps no by_variant, so its spend is missed; add a cost column if it matters.
     experiment_runs = db.query(ExperimentRun.by_variant).filter(
         ExperimentRun.project_id.in_(org_projects), ExperimentRun.created_at >= start, ExperimentRun.created_at < end,
@@ -89,6 +81,15 @@ def _judge_spent_this_month(project_id: str, db: Session) -> float:
         for (by_variant,) in experiment_runs
         for metrics in (by_variant or {}).values()
     )
+    runs = db.query(func.sum(EvaluationRun.cost_usd)).filter(
+        EvaluationRun.project_id.in_(org_projects), EvaluationRun.created_at >= start, EvaluationRun.created_at < end,
+    ).scalar_subquery()
+    # The org's monthly counter holds replays (provider calls on platform keys) and runs deleted by trace retention.
+    booked = db.query(UsageCounter.replay_cost_usd + UsageCounter.purged_evaluation_cost_usd).filter(
+        UsageCounter.organization_id == org_id, UsageCounter.period == current_period(now),
+    ).scalar_subquery()
+    # One statement, one snapshot: a purge moving cost between the two is never missed nor counted twice.
+    spent, booked_cost = db.query(runs, booked).one()
     return float(spent or 0) + experiments + float(booked_cost or 0)
 
 
@@ -527,6 +528,7 @@ def evaluate_trace(
         target_type="evaluation_run",
         target_id=run.id,
         payload={
+            "project_id": run.project_id,
             "trace_id": run.trace_id,
             "rubric_id": run.rubric_id,
             "status": run.status,

@@ -204,7 +204,7 @@ def create_rubric_version(
         actor_user_id=user.id,
         target_type="rubric_version",
         target_id=rubric_ver.id,
-        payload={"rubric_id": rubric_id, "version": new_version_num},
+        payload={"project_id": project.id, "rubric_id": rubric_id, "version": new_version_num},
     )
     db.commit()
     db.refresh(rubric_ver)

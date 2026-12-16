@@ -89,7 +89,7 @@ def test_jwt_feedback_remains_audited_and_outsider_cannot_write(workspace):
     with SessionLocal() as db:
         audit = db.query(AuditLog).filter_by(action="feedback.created").one()
         assert audit.actor_user_id == ws["user"]
-        assert audit.payload == {"feedback_id": created.json()["feedback"]["id"]}
+        assert audit.payload == {"feedback_id": created.json()["feedback"]["id"], "project_id": ws["pid"]}
         db.add(User(id="usr_outside", email="outside@example.com", name="Outside"))
         db.commit()
     outsider = {"Authorization": "Bearer " + create_access_token(sub="usr_outside", email="outside@example.com", name="Outside")}

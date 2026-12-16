@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.domain.services.rate_limit_service import check_api_key_rate_limit
-from app.models import ApiKey, Membership, Project, RevokedToken, User, ServicePrincipal
+from app.models import ApiKey, Membership, Organization, Project, RevokedToken, User, ServicePrincipal
 from app.request_id import set_request_org, set_request_user
 from app.security import decode_access_token, verify_api_key
 
@@ -64,7 +64,8 @@ def ensure_org_membership(
 ) -> Membership:
     membership = (
         db.query(Membership)
-        .filter(Membership.user_id == user_id, Membership.organization_id == org_id)
+        .join(Organization, Organization.id == Membership.organization_id)
+        .filter(Membership.user_id == user_id, Membership.organization_id == org_id, Organization.archived_at.is_(None))
         .one_or_none()
     )
     if membership is None:
