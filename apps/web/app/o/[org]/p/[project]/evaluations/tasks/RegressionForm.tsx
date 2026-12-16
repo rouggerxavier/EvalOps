@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
+import { keepOnError } from "@/lib/keep-on-error";
 import { importRegression } from "./actions";
 
 type Row = { sample_id: string; expected: string; predicted: string; input: string };
@@ -58,7 +59,7 @@ export function RegressionForm({ org, project, environment, snapshots, models }:
       setRows(parsed);
     } catch (error) { setFileError(error instanceof Error ? error.message : "Arquivo inválido."); }
   }
-  return <form action={action} className="form-stack">
+  return <form action={action} onReset={keepOnError(state)} className="form-stack">
     <input type="hidden" name="org" value={org} /><input type="hidden" name="project" value={project} />
     <input type="hidden" name="environment" value={environment} /><input type="hidden" name="operation" value={operation} />
     <input type="hidden" name="rows" value={payload} />

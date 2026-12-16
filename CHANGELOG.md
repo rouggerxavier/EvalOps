@@ -27,6 +27,12 @@
 - The worker writes the same structured JSON logs as the API. They now include
   the daily cleanup counts.
 
+### Fixed
+
+- Investigation, case, import, comparison, runner, and password recovery forms
+  keep the typed text and the selections when saving fails. Before, they went
+  back to their initial values.
+
 ### Upgrade notes
 
 - Migration `0024_trace_retention` adds two columns and four indexes built

@@ -1,6 +1,7 @@
 "use client";
 import { useActionState, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
+import { keepOnError } from "@/lib/keep-on-error";
 import { importClassification } from "../actions";
 function Submit({ ready }: { ready: boolean }) {
   const { pending } = useFormStatus();
@@ -31,7 +32,7 @@ export function ClassificationForm({ org, project, environment, snapshots, model
     if (file.size > 10 * 1024 * 1024) { setError("Arquivo excede 10 MiB."); return; }
     setContent(await file.text()); setError("");
   }
-  return <form action={action} className="ops-form">
+  return <form action={action} onReset={keepOnError(state)} className="ops-form">
     <input type="hidden" name="org" value={org} /><input type="hidden" name="project" value={project} /><input type="hidden" name="operation" value={operation} /><input type="hidden" name="environment" value={environment} />
     <label className="ops-form__field">Snapshot de classificação<select name="snapshot_id" value={snapshot} onChange={event => setSnapshot(event.target.value)}><option value="">Criar dataset e snapshot</option>{snapshots.map(row => <option key={row.id} value={row.id}>{row.label}</option>)}</select></label>
     <label className="ops-form__field">Modelo de classificação<select name="model_version_id" value={model} onChange={event => setModel(event.target.value)}><option value="">Declarar nova versão</option>{models.map(row => <option key={row.id} value={row.id}>{row.name}@{row.version_ref}</option>)}</select></label>

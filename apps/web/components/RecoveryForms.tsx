@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, type FormEvent } from "react";
 import { useFormStatus } from "react-dom";
+import { keepOnError } from "@/lib/keep-on-error";
 import { forgotPasswordAction, resetPasswordAction, type RecoveryState } from "@/lib/recovery-actions";
 import { takeRecoveryFragment } from "@/lib/recovery-fragment";
 
@@ -28,7 +29,7 @@ export function ForgotPasswordForm() {
     <p id="recovery-description">Informe o email da sua conta para receber um link de recuperação.</p>
     {state.sent ? <p role="status">Se existir uma conta com senha para este email, você receberá um link. Confira também a pasta de spam.</p> : null}
     {state.error ? <p id="recovery-error" className="ops-account__error" role="alert">{errorMessage(state.error)}</p> : null}
-    <form action={action} aria-describedby="recovery-description">
+    <form action={action} onReset={keepOnError(state)} aria-describedby="recovery-description">
       <div className="auth-field"><label htmlFor="recovery-email">Email</label>
         <input id="recovery-email" name="email" type="email" autoComplete="email" required maxLength={320} aria-invalid={state.error === "invalid_email" || undefined} aria-describedby={state.error === "invalid_email" ? "recovery-error" : undefined} />
       </div>

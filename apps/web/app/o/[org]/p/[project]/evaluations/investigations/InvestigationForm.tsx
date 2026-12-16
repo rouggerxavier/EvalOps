@@ -2,6 +2,7 @@
 import { useActionState, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 import type { Investigation } from "@/lib/investigation-types";
+import { keepOnError } from "@/lib/keep-on-error";
 import { saveInvestigation } from "./actions";
 function Submit({ ready }: { ready: boolean }) {
   const { pending } = useFormStatus();
@@ -11,7 +12,7 @@ export function InvestigationForm({ org, project, current, environment = "dev" }
   const [state, action] = useActionState(saveInvestigation, {});
   const [operation, setOperation] = useState("");
   useEffect(() => setOperation(crypto.randomUUID()), [current?.revision]);
-  return <form action={action} className="ops-form">
+  return <form action={action} onReset={keepOnError(state)} className="ops-form">
     <input type="hidden" name="org" value={org} /><input type="hidden" name="project" value={project} />
     <input type="hidden" name="id" value={current?.id ?? ""} /><input type="hidden" name="revision" value={current?.revision ?? 0} /><input type="hidden" name="operation" value={operation} />
     <label className="ops-form__field">Título<input name="title" required maxLength={255} defaultValue={current?.title} /></label>
