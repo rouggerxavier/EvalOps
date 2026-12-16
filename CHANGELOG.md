@@ -41,6 +41,9 @@
 - Task, runner, and execution endpoints now commit before they respond. Seven of
   them, including credential revocation, budget updates, cancellation, and
   runner completion, could report success and then fail to save the change.
+- The dataset list returns the task type of classification datasets, so their
+  snapshots can be reused. Conversation experiments reject regression and
+  classification datasets with `409 experiment_requires_text_dataset`.
 
 ### Upgrade notes
 
