@@ -33,7 +33,8 @@ jobs:
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
           uv pip install --python "$RUNNER_TEMP/venv/bin/python" -c requirements.lock -e '.[dev]'
       - name: Run API tests
-        run: pytest -q
+        # Each worker process gets its own temporary SQLite file (tests/conftest.py).
+        run: pytest -q -n auto
 
   migrate-postgres:
     runs-on: ubuntu-latest
