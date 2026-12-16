@@ -75,6 +75,12 @@ def load_trace(db: Session, actor: Actor, trace_id: str, permission: str = "read
     return trace
 
 
+def hold_trace(db: Session, trace: Trace) -> None:
+    """Before writing to a trace or its children: 404 if retention purged the trace meanwhile, else the purge waits for this commit."""
+    if db.query(Trace.id).filter(Trace.id == trace.id).with_for_update(read=True, key_share=True).scalar() is None:
+        raise _not_found()
+
+
 def load_prompt(db: Session, actor: Actor, prompt_id: str, permission: str = "read") -> Prompt:
     prompt = db.get(Prompt, prompt_id)
     if not prompt:

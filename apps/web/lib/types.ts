@@ -117,8 +117,14 @@ export type Project = {
   slug: string;
   description: string | null;
   default_environment: "dev" | "staging" | "prod";
+  trace_retention_days: number | null;
   created_at: string;
 };
+
+export type TraceRetention = { current_days: number | null; as_of: string; cutoff: string | null };
+
+/** The page only previews a real period; turning retention off has nothing to forecast. */
+export type TraceRetentionPreview = TraceRetention & { cutoff: string; proposed_days: number; eligible_traces: number; excluded_scopes: string[] };
 
 export type ApiKey = {
   id: string;

@@ -296,6 +296,7 @@ def test_summary_is_secret_free_and_serialisable() -> None:
     assert set(d) == {
         "target", "scanned", "deleted_rows", "deleted_files",
         "missing_files", "skipped_unsafe", "dry_run", "errors", "unsafe_ids",
+        "skipped_busy", "skipped_pending", "skipped_referenced",
     }
     import json
 

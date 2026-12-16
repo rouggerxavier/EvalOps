@@ -6,7 +6,7 @@ from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
-from sqlalchemy import extract, func
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.domain.evaluators.base import EvaluatorResult
@@ -66,33 +66,30 @@ def _aggregate(scores: list[tuple[float, float]], method: str) -> float:
 def _judge_spent_this_month(project_id: str, db: Session) -> float:
     """Judge spend of the whole organization: the budget belongs to the org's plan."""
     now = _utcnow()
-    org_projects = (
-        db.query(Project.id)
-        .filter(Project.organization_id == db.query(Project.organization_id).filter(Project.id == project_id).scalar_subquery())
-        .scalar_subquery()
-    )
-    spent = db.query(func.sum(EvaluationRun.cost_usd)).filter(
-        EvaluationRun.project_id.in_(org_projects),
-        extract("year", EvaluationRun.created_at) == now.year,
-        extract("month", EvaluationRun.created_at) == now.month,
-    ).scalar() or 0.0
+    # UTC bounds, like UsageCounter.period: extract() on Postgres would follow the session time zone.
+    start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    end = (start + timedelta(days=32)).replace(day=1)
+    org_id = db.query(Project.organization_id).filter(Project.id == project_id).scalar_subquery()
+    org_projects = db.query(Project.id).filter(Project.organization_id == org_id).scalar_subquery()
+    runs = db.query(func.sum(EvaluationRun.cost_usd)).filter(
+        EvaluationRun.project_id.in_(org_projects), EvaluationRun.created_at >= start, EvaluationRun.created_at < end,
+    ).scalar_subquery()
+    # The org's monthly counter holds replays (provider calls on platform keys) and runs deleted by trace retention.
+    booked = db.query(UsageCounter.replay_cost_usd + UsageCounter.purged_evaluation_cost_usd).filter(
+        UsageCounter.organization_id == org_id, UsageCounter.period == current_period(now),
+    ).scalar_subquery()
+    # One statement, one snapshot: a purge moving cost between the two is never missed nor counted twice.
+    spent, booked_cost = db.query(runs, booked).one()
     # shortcut: a run stopped mid-way keeps no by_variant, so its spend is missed; add a cost column if it matters.
     experiment_runs = db.query(ExperimentRun.by_variant).filter(
-        ExperimentRun.project_id.in_(org_projects),
-        extract("year", ExperimentRun.created_at) == now.year,
-        extract("month", ExperimentRun.created_at) == now.month,
+        ExperimentRun.project_id.in_(org_projects), ExperimentRun.created_at >= start, ExperimentRun.created_at < end,
     ).all()
     experiments = sum(
         float(metrics.get("total_cost_usd") or 0)
         for (by_variant,) in experiment_runs
         for metrics in (by_variant or {}).values()
     )
-    # Replays call the provider with platform keys; the worker books them on the org's monthly counter.
-    replays = db.query(UsageCounter.replay_cost_usd).filter(
-        UsageCounter.organization_id == db.query(Project.organization_id).filter(Project.id == project_id).scalar_subquery(),
-        UsageCounter.period == current_period(now),
-    ).scalar() or 0.0
-    return float(spent) + experiments + float(replays)
+    return float(spent or 0) + experiments + float(booked_cost or 0)
 
 
 def _budget_for_project(project_id: str, db: Session) -> float:

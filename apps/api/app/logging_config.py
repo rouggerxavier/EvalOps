@@ -44,6 +44,8 @@ class _JsonFormatter(logging.Formatter):
                 val = context_defaults.get(field)
             if val is not None:
                 data[field] = val
+        if record.exc_info and record.exc_info[0]:
+            data["exception"] = record.exc_info[0].__name__  # never its text, which may quote customer data
         return json.dumps(data, ensure_ascii=False)
 
 

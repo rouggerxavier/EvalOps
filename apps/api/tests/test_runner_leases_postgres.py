@@ -219,7 +219,7 @@ def test_runner_lease_migration_round_trip_refuses_evidence_loss(dialect, tmp_pa
                 return {table: [tuple(row) for row in conn.execute(metadata.tables[table].select())] for table in rows}
 
         expected = evidence()
-        assert alembic("upgrade", "head").returncode == 0
+        assert alembic("upgrade", "0023_attempt_delete_guard").returncode == 0
         assert evidence() == expected
         with engine.connect() as conn:
             assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0023_attempt_delete_guard"

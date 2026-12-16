@@ -100,3 +100,12 @@ def ensure_schema_compatibility() -> None:
         if "default_environment" not in project_cols:
             with engine.begin() as conn:
                 conn.execute(text("ALTER TABLE projects ADD COLUMN default_environment VARCHAR(16) NOT NULL DEFAULT 'prod'"))
+        if "trace_retention_days" not in project_cols:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE projects ADD COLUMN trace_retention_days INTEGER CONSTRAINT ck_projects_trace_retention_days CHECK (trace_retention_days BETWEEN 1 AND 36500)"))
+
+    if "usage_counters" in tables:
+        counter_cols = {col["name"] for col in inspector.get_columns("usage_counters")}
+        if "purged_evaluation_cost_usd" not in counter_cols:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE usage_counters ADD COLUMN purged_evaluation_cost_usd NUMERIC(12, 6) NOT NULL DEFAULT 0"))
