@@ -26,14 +26,14 @@ def admin(request, db, project_id):
 
 
 @router.get("/projects/{project_id}/execution-policy")
-def get_policy(project_id: str, request: Request, db: Session = Depends(task_db)):
+def get_policy(project_id: str, request: Request, db: Session = Depends(task_db, scope="function")):
     admin(request, db, project_id)
     row = db.query(m.ExecutionPolicyRevision).filter_by(project_id=project_id).order_by(m.ExecutionPolicyRevision.version.desc()).first()
     return s.serialize(row) if row else {"project_id": project_id, "version": 0, "policy": ExecutionPolicy().model_dump(mode="json"), "content_hash": None}
 
 
 @router.put("/projects/{project_id}/execution-policy")
-def put_policy(project_id: str, payload: ExecutionPolicy, request: Request, db: Session = Depends(task_db)):
+def put_policy(project_id: str, payload: ExecutionPolicy, request: Request, db: Session = Depends(task_db, scope="function")):
     actor = admin(request, db, project_id)
     raw = request.headers.get("if-match", "")
     if not raw.isascii() or not raw.isdecimal() or len(raw) > 10:
@@ -44,7 +44,7 @@ def put_policy(project_id: str, payload: ExecutionPolicy, request: Request, db: 
 
 
 @router.post("/projects/{project_id}/runners", status_code=201)
-def create_runner(project_id: str, payload: RunnerRegistration, request: Request, db: Session = Depends(task_db)):
+def create_runner(project_id: str, payload: RunnerRegistration, request: Request, db: Session = Depends(task_db, scope="function")):
     actor = admin(request, db, project_id)
     receipt = payload.model_dump(mode="json", exclude={"max_parallel"} - payload.model_fields_set)
     return s.serialize(s.write(db, actor, request, project_id, receipt,
@@ -52,19 +52,19 @@ def create_runner(project_id: str, payload: RunnerRegistration, request: Request
 
 
 @router.get("/projects/{project_id}/runners")
-def list_runners(project_id: str, request: Request, limit: int = Query(100, ge=1, le=500), cursor: int = Query(0, ge=0, le=2147483647), db: Session = Depends(task_db)):
+def list_runners(project_id: str, request: Request, limit: int = Query(100, ge=1, le=500), cursor: int = Query(0, ge=0, le=2147483647), db: Session = Depends(task_db, scope="function")):
     admin(request, db, project_id)
     rows = db.query(m.Runner).filter_by(project_id=project_id).order_by(m.Runner.id).offset(cursor).limit(limit+1).all()
     return {"data": [s.serialize(row) for row in rows[:limit]], "next_cursor": cursor+limit if len(rows)>limit else None}
 
 
 @router.get("/runners/{runner_id}")
-def get_runner(runner_id: str, request: Request, db: Session = Depends(task_db)):
+def get_runner(runner_id: str, request: Request, db: Session = Depends(task_db, scope="function")):
     return s.serialize(s.load(db, s.authenticate(request, db), "runner", runner_id, permission="admin"))
 
 
 @router.post("/runners/{runner_id}/disable")
-def disable_runner(runner_id: str, request: Request, db: Session = Depends(task_db)):
+def disable_runner(runner_id: str, request: Request, db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db)
     runner = s.load(db, actor, "runner", runner_id, permission="admin")
     def disable():
@@ -82,7 +82,7 @@ class CredentialCreate(Contract):
 
 
 @router.post("/runners/{runner_id}/credentials", status_code=201)
-def create_credential(runner_id: str, payload: CredentialCreate, request: Request, response: Response, db: Session = Depends(task_db)):
+def create_credential(runner_id: str, payload: CredentialCreate, request: Request, response: Response, db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db)
     runner = s.load(db, actor, "runner", runner_id, permission="admin")
     # Hold the same project write lock as disable before minting a credential.
@@ -108,7 +108,7 @@ def create_credential(runner_id: str, payload: CredentialCreate, request: Reques
 
 
 @router.post("/runners/{runner_id}/credentials/{credential_id}/revoke")
-def revoke_credential(runner_id: str, credential_id: str, request: Request, db: Session = Depends(task_db)):
+def revoke_credential(runner_id: str, credential_id: str, request: Request, db: Session = Depends(task_db, scope="function")):
     actor = s.authenticate(request, db)
     credential = db.get(m.RunnerCredential, credential_id)
     if credential is None or credential.runner_id != runner_id:
@@ -124,23 +124,23 @@ def revoke_credential(runner_id: str, credential_id: str, request: Request, db: 
 
 
 @router.get("/runners/{runner_id}/capabilities")
-def runner_capabilities(runner_id: str, request: Request, db: Session = Depends(task_db)):
+def runner_capabilities(runner_id: str, request: Request, db: Session = Depends(task_db, scope="function")):
     runner, _ = authenticate_runner(db, runner_id, request.headers.get("x-evalops-runner-key"))
     return {"runner_id": runner.id, "project_id": runner.project_id, "capabilities": runner.capabilities,
             "leases_available": True, "dispatch_available": dispatch_enabled(db, db.get(m.Project, runner.project_id)), "managed_sandbox": False}
 
 
 @router.post("/runners/{runner_id}/leases")
-def claim_lease(runner_id: str, request: Request, response: Response, db: Session = Depends(task_db)):
+def claim_lease(runner_id: str, request: Request, response: Response, db: Session = Depends(task_db, scope="function")):
     response.headers["Cache-Control"] = "no-store"
     return leases.claim(db, runner_id, request.headers.get("x-evalops-runner-key"), request.headers.get("idempotency-key", ""))
 
 
 @router.post("/executions/{execution_id}/attempts/{attempt_id}/heartbeat")
-def heartbeat(execution_id: str, attempt_id: str, request: Request, db: Session = Depends(task_db)):
+def heartbeat(execution_id: str, attempt_id: str, request: Request, db: Session = Depends(task_db, scope="function")):
     return leases.heartbeat(db, execution_id, attempt_id, request.headers.get("x-evalops-runner-key"), request.headers.get("x-evalops-lease-token"))
 
 
 @router.post("/executions/{execution_id}/attempts/{attempt_id}/complete")
-def complete(execution_id: str, attempt_id: str, payload: leases.RunnerReport, request: Request, db: Session = Depends(task_db)):
+def complete(execution_id: str, attempt_id: str, payload: leases.RunnerReport, request: Request, db: Session = Depends(task_db, scope="function")):
     return leases.complete(db, execution_id, attempt_id, request.headers.get("x-evalops-runner-key"), request.headers.get("x-evalops-lease-token"), payload)

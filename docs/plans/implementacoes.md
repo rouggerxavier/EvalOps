@@ -6,7 +6,7 @@ definition of done explícita.
 
 ## Plano 001 - Implementação da auditoria front-back-product
 
-Origem: [Auditoria front/back e backlog de produto](./audits/front-back-product-audit-2026-05-21.md)
+Origem: [Auditoria front/back e backlog de produto](../audits/front-back-product-audit-2026-05-21.md)
 
 Branch inicial sugerida: `feat/front-back-product-implementation`
 
@@ -33,7 +33,7 @@ Escopo:
   aplicável.
 
 Arquivos prováveis:
-- `docs/implementações.md`
+- `docs/plans/implementacoes.md`
 - `docs/audits/front-back-product-audit-2026-05-21.md`
 
 Testes/comandos:
@@ -275,7 +275,7 @@ Arquivos prováveis:
 - `apps/web/app/o/[org]/p/[project]/datasets/page.tsx`
 - `apps/web/app/o/[org]/p/[project]/experiments/page.tsx`
 - `docs/audits/front-back-product-audit-2026-05-21.md`
-- `docs/implementações.md`
+- `docs/plans/implementacoes.md`
 
 Testes/comandos:
 - Testes source web proporcionais aos textos/ações alterados.

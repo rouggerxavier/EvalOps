@@ -1,4 +1,5 @@
 ﻿import Link from "next/link";
+import { StartLink } from "./StartLink";
 
 export function MarketingFooter() {
   return (
@@ -44,7 +45,7 @@ export function MarketingFooter() {
             <h5>Empresa</h5>
             <ul>
               <li><Link href="/login">Entrar</Link></li>
-              <li><Link href="/register">Criar workspace</Link></li>
+              <li><StartLink label="Criar workspace" /></li>
               <li><Link href="/app">Abrir app</Link></li>
             </ul>
           </div>
