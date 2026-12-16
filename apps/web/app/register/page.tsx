@@ -3,11 +3,12 @@ import { redirect } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 
 import { AuthSidePanel } from "@/components/AuthSidePanel";
+import { SIGNUP_OPEN, StartLink } from "@/components/StartLink";
 import { registerAction } from "@/lib/auth-actions";
 import { getSession } from "@/lib/auth";
 
 export const metadata = {
-  title: "Crie seu workspace - EvalOps Studio",
+  title: `${SIGNUP_OPEN ? "Crie seu workspace" : "Cadastro fechado"} - EvalOps Studio`,
 };
 
 type Search = Promise<{ error?: string; email?: string; name?: string }>;
@@ -33,6 +34,7 @@ export default async function RegisterPage({ searchParams }: { searchParams: Sea
                 EvalOps<span className="sub">Studio</span>
               </span>
             </Link>
+            {SIGNUP_OPEN ? <>
             <h1>Crie seu workspace</h1>
             <p className="auth-sub">
               Rastreie seu primeiro agente em menos de cinco minutos. Gratuito durante o beta &mdash; sem cartão.
@@ -95,10 +97,17 @@ export default async function RegisterPage({ searchParams }: { searchParams: Sea
             <p className="auth-foot">
               Já tem workspace? <Link href="/login">Entrar</Link>
             </p>
+            </> : <>
+            <h1>O cadastro ainda não está aberto aqui</h1>
+            <p className="auth-sub">
+              Este site apresenta o produto e ainda não guarda contas. Rode o EvalOps no seu computador para criar um workspace.
+            </p>
+            <StartLink className="mk-btn mk-btn--primary mk-btn--block mk-btn--lg" label="Criar workspace"><ArrowRight /></StartLink>
+            </>}
           </div>
         </section>
 
-        <AuthSidePanel variant="register" />
+        <AuthSidePanel variant={SIGNUP_OPEN ? "register" : "login"} />
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SIGNUP_OPEN, StartLink } from "./StartLink";
 import { ArrowRight } from "lucide-react";
 
 import styles from "./FinalLandingCta.module.css";
@@ -13,10 +14,7 @@ export function FinalLandingCta() {
       </p>
 
       <div className={styles.finalCtaActions}>
-        <Link className="mk-btn mk-btn--primary mk-btn--lg" href="/register">
-          Crie seu workspace
-          <ArrowRight />
-        </Link>
+        <StartLink className="mk-btn mk-btn--primary mk-btn--lg" label="Crie seu workspace"><ArrowRight /></StartLink>
         <Link className="mk-btn mk-btn--secondary mk-btn--lg" href="/login">
           Entrar
         </Link>
@@ -24,7 +22,7 @@ export function FinalLandingCta() {
 
       <div className={styles.finalCtaMeta} aria-label="Benefícios de onboarding">
         <span>Sem cartão de crédito</span>
-        <span>Setup em &lt; 5 min</span>
+        {SIGNUP_OPEN ? <span>Setup em &lt; 5 min</span> : null}
         <span>SDK + dashboard</span>
       </div>
 
