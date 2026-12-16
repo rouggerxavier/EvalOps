@@ -45,6 +45,10 @@ BODIES = {
     ("POST", "/v1/invitations/accept"): {"token": "a" * 43},
     ("POST", "/v1/projects"): {"organization_id": "org", "name": "New project", "slug": "new-project"},
     ("PATCH", "/v1/projects/{project_id}"): {"name": "Changed"},
+    ("POST", "/v1/projects/{project_id}/trace-retention/preview"): {"days": 30},
+    ("PUT", "/v1/projects/{project_id}/trace-retention"): {
+        "days": 30, "expected_current_days": None, "confirm_historical_deletion": True,
+    },
     ("POST", "/v1/projects/{project_id}/api-keys"): {"name": "New key", "environment": "prod"},
     ("POST", "/v1/projects/{project_id}/notifications/mark-read"): {"ids": ["notification"]},
     ("POST", "/v1/traces"): {"traces": []},

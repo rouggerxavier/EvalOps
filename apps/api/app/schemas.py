@@ -37,6 +37,7 @@ class ProjectOut(BaseModel):
     slug: str
     description: str | None = None
     default_environment: str = "prod"
+    trace_retention_days: int | None = None
     created_at: ServerTimestamp
 
 
@@ -707,6 +708,29 @@ class NotificationListResponse(BaseModel):
 
 class NotificationMarkReadIn(BaseModel):
     ids: list[str] = Field(min_length=1, max_length=200)
+
+
+class TraceRetentionPreviewIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    days: int | None = Field(ge=1, le=36500)  # same bound as ck_projects_trace_retention_days
+
+
+class TraceRetentionIn(TraceRetentionPreviewIn):
+    expected_current_days: int | None
+    confirm_historical_deletion: bool = False
+
+
+class TraceRetentionOut(BaseModel):
+    current_days: int | None
+    as_of: datetime
+    cutoff: datetime | None
+
+
+class TraceRetentionPreviewOut(TraceRetentionOut):
+    proposed_days: int | None
+    eligible_traces: int
+    excluded_scopes: list[str]
 
 
 class QualityGateSettings(BaseModel):

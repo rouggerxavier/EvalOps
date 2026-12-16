@@ -16,13 +16,15 @@ from ``apps/api/`` and needs the ``app`` package importable.
 """
 from __future__ import annotations
 
+import logging
 import os
 import sys
+import time
 from logging.config import fileConfig
 from pathlib import Path
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import engine_from_config, pool, text
 
 API_ROOT = Path(__file__).resolve().parent.parent
 if str(API_ROOT) not in sys.path:
@@ -48,6 +50,8 @@ def _resolve_url() -> str:
 config.set_main_option("sqlalchemy.url", _resolve_url())
 
 target_metadata = Base.metadata
+
+MIGRATION_LOCK_KEY = 0x4576616C4F7073  # "EvalOps"
 
 
 def _is_sqlite(url: str) -> bool:
@@ -78,6 +82,17 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
+        if connection.dialect.name == "postgresql":
+            # One migrator at a time; closing the connection releases the lock. Polling instead of waiting inside a
+            # statement, whose snapshot would stall a CREATE INDEX CONCURRENTLY running in the other migrator.
+            waiting = False
+            while not connection.execute(text("SELECT pg_try_advisory_lock(:key)"), {"key": MIGRATION_LOCK_KEY}).scalar():
+                connection.commit()
+                if not waiting:
+                    logging.getLogger("alembic.runtime.migration").warning("Waiting for another migrator to finish.")
+                    waiting = True
+                time.sleep(0.5)
+            connection.commit()
         context.configure(
             connection=connection,
             target_metadata=target_metadata,

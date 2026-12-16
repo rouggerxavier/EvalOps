@@ -155,7 +155,8 @@ def test_organization_preview_aggregates_own_projects_and_finance(client, no_wri
             c["usage_counters"], c["audit_logs"], c["api_keys"]) == (2, 3, 6, 3, 2, 1, 1, 2)
     usage = {x["source"]: Decimal(x["known_cost_usd"]) for x in body["known_costs"] if x["period"] == "2026-01"
              and x["source"].startswith("organization_")}
-    assert usage == {"organization_usage_counter": Decimal("10"), "organization_replay_counter": Decimal("1")}
+    assert usage == {"organization_usage_counter": Decimal("10"), "organization_replay_counter": Decimal("1"),
+                     "organization_purged_evaluation_counter": Decimal("0")}
     deps = {d["code"]: d["count"] for d in body["dependencies"]}
     assert "organization_finance_audit_policy_unresolved" in deps
     assert (deps["invitations_in_flight"], deps["replay_in_flight"]) == (1, 1)  # sent invitation is not in flight

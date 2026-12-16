@@ -632,7 +632,7 @@ export async function membershipRequest<T>(path: string, method = "GET", payload
   });
   if (!res.ok) {
     const body = await res.json().catch(() => null);
-    const allowed = ["already_member", "last_owner", "membership_conflict", "invalid_transfer", "invitation_already_accepted", "invalid_invitation"];
+    const allowed = ["already_member", "last_owner", "membership_conflict", "invalid_transfer", "invitation_already_accepted", "invalid_invitation", "retention_changed"];
     const detail = typeof body?.detail === "string" && allowed.includes(body.detail) ? body.detail : "";
     throw new Error(`API ${res.status}: ${detail}`);
   }
