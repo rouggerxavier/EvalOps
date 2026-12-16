@@ -1,13 +1,13 @@
 "use client";
-import { useEffect, useState } from "react";
-import { useFormState, useFormStatus } from "react-dom";
+import { useActionState, useEffect, useState } from "react";
+import { useFormStatus } from "react-dom";
 import { planOperation } from "./actions";
 function Submit({ ready, label }: { ready: boolean; label: string }) {
   const { pending } = useFormStatus();
   return <button className="btn btn--primary" disabled={!ready || pending}>{pending ? "Salvando…" : label}</button>;
 }
 export function PlanForm({ org, project, intent = "plan", id }: { org: string; project: string; intent?: "plan" | "enqueue" | "cancel"; id?: string }) {
-  const [state, action] = useFormState(planOperation, {});
+  const [state, action] = useActionState(planOperation, {});
   const [operation, setOperation] = useState("");
   const [payload, setPayload] = useState("");
   const [error, setError] = useState("");

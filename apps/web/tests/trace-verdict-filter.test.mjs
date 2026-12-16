@@ -66,8 +66,8 @@ test("invalid tag stays editable with an explicit warning and is not applied", a
   const { html, requested } = await render([trace("one", "unknown")], { tag: "whatsapp" }, "next");
   assert.equal(requested.tag, undefined);
   assert.match(html, /<details[^>]*open=""/);
-  assert.match(html, /name="tag"[^>]*aria-invalid="true"[^>]*value="whatsapp"/);
-  assert.match(html, /name="tag"[^>]*aria-describedby="tag-error"/);
+  assert.match(html, /<input(?=[^>]*name="tag")(?=[^>]*aria-invalid="true")[^>]*value="whatsapp"/);
+  assert.match(html, /<input(?=[^>]*name="tag")[^>]*aria-describedby="tag-error"/);
   assert.doesNotMatch(html.match(/<input[^>]*name="tag"[^>]*>/)[0], /pattern=/);
   assert.match(html, /role="alert"[^>]*>Tag não aplicada\. Use o formato chave:valor, como canal:whatsapp\./);
   assert.doesNotMatch(html, /tag=whatsapp/);
@@ -100,7 +100,7 @@ test("valid tag keeps the format hint and existing filters through pagination", 
   assert.equal(requested.tag, "canal:whatsapp");
   assert.equal(requested.since, "2026-11-01T00:00:00");
   assert.equal(requested.until, "2026-11-08T23:59:59.999");
-  assert.match(html, /name="tag"[^>]*title="Use o formato chave:valor, como canal:whatsapp"/);
+  assert.match(html, /<input(?=[^>]*name="tag")[^>]*title="Use o formato chave:valor, como canal:whatsapp"/);
   assert.doesNotMatch(html, /Tag não aplicada/);
   const href = [...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1].replaceAll("&amp;", "&"))
     .find((value) => value.includes("cursor=second"));
