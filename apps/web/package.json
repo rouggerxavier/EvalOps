@@ -19,7 +19,7 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.49.0",
+    "@playwright/test": "^1.66.1",
     "@types/node": "22.10.1",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
